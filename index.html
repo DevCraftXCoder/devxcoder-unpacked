@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Devxcoder Unpacked</title>
+<meta name="description" content="What actually happens when you type a message into Claude Code? The agent loop, 50+ tools, multi-agent orchestration, and unreleased features, mapped from source.">
+<meta name="theme-color" content="#0D0D0D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--font-heading:'DM Sans',sans-serif;--font-body:'DM Sans',sans-serif;--font-mono:'JetBrains Mono',monospace;--color-bg:#0d0d0d;--color-surface:#1a1a1a;--color-accent:#d4a853;--color-text:#e8e4df;--color-text-muted:#8a8580;--color-code:#7b9eb8;--color-border:#2a2520}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border:0}
+html{scroll-behavior:smooth}
+body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);line-height:1.5;-webkit-font-smoothing:antialiased}
+::selection{background:var(--color-accent);color:#0d0d0d}
+a{color:inherit;text-decoration:none}
+button{background:none;border:none;cursor:pointer;font:inherit;color:inherit}
+img,svg,video{display:block;max-width:100%}
+ul,ol{list-style:none}
+/* NAV */
+nav#site-nav{position:fixed;top:0;left:0;right:0;z-index:50;padding:0 1.5rem;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid transparent;transition:background .3s,border-color .3s,backdrop-filter .3s;height:56px}
+nav#site-nav.scrolled{background:rgba(13,13,13,.85);border-color:var(--color-border);backdrop-filter:blur(12px)}
+.nav-brand{font-family:var(--font-heading);font-size:1rem;font-weight:700}
+.nav-brand span{color:var(--color-accent)}
+.nav-links{display:flex;gap:1.5rem;font-family:var(--font-heading);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted)}
+.nav-links a{transition:color .2s}
+.nav-links a:hover,.nav-links a.active{color:var(--color-accent)}
+@media(max-width:640px){.nav-links{gap:.75rem;font-size:.65rem}}
+/* HERO */
+#hero{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 1.5rem 2rem;overflow:hidden;text-align:center}
+.grid-bg{position:absolute;inset:0;opacity:.04}
+.grid-bg div{position:absolute;inset:0;background-image:linear-gradient(rgba(212,168,83,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(212,168,83,.3) 1px,transparent 1px);background-size:60px 60px;animation:drift 20s linear infinite}
+@keyframes drift{0%{transform:translate(0,0)}100%{transform:translate(60px,60px)}}
+#hero h1{font-family:var(--font-heading);font-size:clamp(2.5rem,8vw,6rem);font-weight:700;line-height:1.1;letter-spacing:-.025em;color:var(--color-text);max-width:900px;position:relative;z-index:10}
+#hero h1 span{color:var(--color-accent)}
+.hero-badges{margin-top:1rem;display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;position:relative;z-index:10}
+.badge-link{display:inline-flex;align-items:center;gap:.5rem;padding:.375rem 1rem;border-radius:9999px;font-family:var(--font-heading);font-size:.8125rem;transition:all .2s}
+.badge-dw{border:1px solid rgba(0,126,198,.3);background:rgba(0,126,198,.05);color:#007ec6}
+.badge-dw:hover{background:rgba(0,126,198,.1);border-color:rgba(0,126,198,.5)}
+.badge-hn{border:1px solid rgba(255,102,0,.3);background:rgba(255,102,0,.05);color:#ff6600}
+.badge-hn:hover{background:rgba(255,102,0,.1);border-color:rgba(255,102,0,.5)}
+.hero-desc{margin-top:1.5rem;font-family:var(--font-body);font-size:clamp(.9375rem,2vw,1.125rem);color:var(--color-text-muted);max-width:640px;line-height:1.625;position:relative;z-index:10}
+.hero-desc em{color:var(--color-text);font-style:normal}
+.stats-grid{margin-top:4rem;display:grid;grid-template-columns:repeat(4,1fr);gap:2rem;max-width:700px;width:100%;position:relative;z-index:10}
+@media(max-width:640px){.stats-grid{grid-template-columns:repeat(2,1fr);gap:1.5rem;margin-top:2.5rem}}
+.stat-value{font-family:var(--font-heading);font-size:clamp(2rem,5vw,3.75rem);font-weight:700;color:var(--color-accent);font-variant-numeric:tabular-nums;line-height:1}
+.stat-sup{font-size:.5em}
+.stat-label{margin-top:.5rem;font-family:var(--font-heading);font-size:.6875rem;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.1em}
+.cta-btn{display:inline-flex;align-items:center;gap:.5rem;margin-top:4rem;padding:.75rem 1.5rem;border:1px solid rgba(212,168,83,.4);color:var(--color-accent);border-radius:9999px;font-family:var(--font-heading);font-size:.8125rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;transition:background .2s;position:relative;z-index:10}
+.cta-btn:hover{background:rgba(212,168,83,.1)}
+/* SECTIONS */
+.section{padding:6rem 1.5rem;max-width:64rem;margin:0 auto}
+@media(max-width:640px){.section{padding:4rem 1rem}}
+.section-wide{max-width:80rem}
+.section-divider{display:flex;align-items:baseline;gap:1rem;margin-bottom:1rem}
+.section-num{font-family:var(--font-heading);color:var(--color-accent);font-size:.875rem;letter-spacing:.1em;text-transform:uppercase}
+.section-line{height:1px;flex:1;background:var(--color-border)}
+.section h2{font-family:var(--font-heading);font-size:clamp(1.5rem,4vw,3rem);font-weight:700;letter-spacing:-.025em}
+.section-desc{margin-top:1rem;font-family:var(--font-body);font-size:clamp(.875rem,2vw,1.125rem);color:var(--color-text-muted);max-width:640px;line-height:1.625}
+/* AGENT LOOP */
+.pipeline-wrap{overflow-x:auto;padding-bottom:.5rem;margin:0 -.5rem;padding:.5rem}
+.step-card{margin-top:1.5rem;border-radius:.5rem;border:1px solid var(--color-border);background:rgba(13,13,13,.5);overflow:hidden;position:relative}
+.step-header{padding:1rem 1.25rem;display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem}
+.step-title{display:flex;align-items:center;gap:.75rem;font-family:var(--font-heading);font-size:.9375rem;font-weight:600}
+.step-badge{display:inline-flex;align-items:center;justify-content:center;width:1.5rem;height:1.5rem;border-radius:9999px;background:rgba(212,168,83,.15);color:var(--color-accent);font-family:var(--font-mono);font-size:.75rem;font-weight:700;flex-shrink:0}
+.step-file-link{display:inline-flex;align-items:center;gap:.375rem;padding:.375rem .625rem;border-radius:.375rem;font-family:var(--font-mono);font-size:.6875rem;border:1px solid rgba(123,158,184,.25);background:rgba(123,158,184,.06);color:var(--color-code);flex-shrink:0;white-space:nowrap;transition:filter .15s}
+.step-file-link:hover{filter:brightness(1.3)}
+.step-short{padding:0 1.25rem .75rem;font-family:var(--font-body);font-size:.8125rem;color:var(--color-text-muted);padding-left:calc(1.25rem + 1.5rem + .75rem)}
+.step-viz{margin:0 1.25rem 1rem;min-height:140px;padding:1.25rem;border:1px solid var(--color-border);border-radius:.5rem;background:var(--color-bg)}
+.terminal-block{background:#0a0a0a;border-radius:.5rem;padding:1rem;font-family:var(--font-mono);font-size:.8125rem;border:1px solid rgba(42,37,32,.5)}
+.terminal-header{display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem;font-size:.6875rem;color:var(--color-text-muted)}
+.dot-green{width:8px;height:8px;border-radius:50%;background:#6BA368;flex-shrink:0}
+.terminal-line{display:flex;align-items:flex-start;gap:.5rem}
+.t-prompt{color:var(--color-accent);flex-shrink:0}
+.t-text{color:var(--color-text)}
+.cursor{display:inline-block;width:.5rem;height:1rem;background:rgba(212,168,83,.8);margin-left:2px;vertical-align:middle;animation:blink 1s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+.step-note{padding:.75rem 1.25rem;border-top:1px solid rgba(42,37,32,.4);font-family:var(--font-body);font-size:.8125rem;color:rgba(138,133,128,.8);line-height:1.5}
+.step-controls{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem 1.25rem;border-top:1px solid rgba(42,37,32,.4);background:rgba(26,26,26,.3)}
+.ctrl-btns{display:flex;align-items:center;gap:.5rem}
+.ctrl-btn{width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border-radius:.375rem;color:var(--color-text-muted);transition:color .15s,background .15s}
+.ctrl-btn:hover:not(:disabled){color:var(--color-text);background:rgba(42,37,32,.3)}
+.ctrl-btn:disabled{opacity:.25;cursor:not-allowed}
+.play-btn{width:2.25rem;height:2.25rem;border-radius:9999px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(212,168,83,.6);color:var(--color-accent);transition:background .15s,border-color .15s}
+.play-btn:hover{background:rgba(212,168,83,.1);border-color:var(--color-accent)}
+.step-counter{font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);font-variant-numeric:tabular-nums}
+.speed-btns{display:flex;background:rgba(42,37,32,.2);border-radius:.375rem;padding:2px;gap:1px}
+.speed-btn{padding:.25rem .5rem;border-radius:.25rem;font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);transition:all .15s}
+.speed-btn:hover{color:var(--color-text)}
+.speed-btn.active{background:rgba(212,168,83,.15);color:var(--color-accent)}
+.play-overlay{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(13,13,13,.8);backdrop-filter:blur(4px)}
+.play-overlay-btn{width:4rem;height:4rem;border-radius:9999px;border:2px solid var(--color-accent);color:var(--color-accent);display:inline-flex;align-items:center;justify-content:center;transition:background .2s}
+.play-overlay-btn:hover{background:rgba(212,168,83,.1)}
+.play-overlay p{margin-top:.75rem;font-family:var(--font-body);font-size:.8125rem;color:var(--color-text-muted);max-width:20rem;text-align:center}
+/* ARCH */
+.legend{display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem}
+.legend-item{display:flex;align-items:center;gap:.375rem;font-size:.75rem;color:var(--color-text-muted);font-family:var(--font-heading)}
+.legend-dot{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+.arch-wrap{border:1px solid var(--color-border);border-radius:.5rem;overflow:hidden;background:var(--color-bg)}
+.arch-info{margin-top:1rem;border:1px solid var(--color-border);border-radius:.5rem;padding:1rem 1.25rem;min-height:4rem;display:flex;align-items:flex-start;flex-direction:column;gap:.375rem}
+.arch-info-name{font-family:var(--font-mono);font-size:.875rem;font-weight:600;color:var(--color-text-muted)}
+.arch-info-desc{font-family:var(--font-body);font-size:.8125rem;color:var(--color-text-muted);line-height:1.5}
+.arch-node{cursor:pointer}
+.arch-node:focus{outline:2px solid var(--color-accent);outline-offset:2px}
+/* TOOLS / COMMANDS */
+.cat-header{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;margin-top:1.5rem}
+.cat-bar{width:4px;height:1.25rem;border-radius:9999px;flex-shrink:0}
+.cat-name{font-family:var(--font-heading);font-size:.6875rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em}
+.cat-count{font-family:var(--font-mono);font-size:.625rem;padding:.125rem .375rem;border-radius:9999px}
+.cat-line{height:1px;flex:1}
+.tag-grid{display:flex;flex-wrap:wrap;gap:.375rem;margin-bottom:.75rem}
+.tag-btn{display:inline-flex;align-items:center;gap:.375rem;padding:.375rem .625rem;border-radius:.375rem;font-family:var(--font-mono);font-size:.75rem;border:1px solid transparent;cursor:pointer;transition:filter .15s}
+.tag-btn:hover{filter:brightness(1.25)}
+.detail-panel{margin-top:1rem;border:1px solid var(--color-border);border-radius:.5rem;padding:1rem 1.25rem;display:none}
+.detail-panel.open{display:block}
+.detail-name{font-family:var(--font-heading);font-weight:600;font-size:.9375rem;margin-bottom:.5rem}
+.detail-desc{font-family:var(--font-body);font-size:.875rem;color:var(--color-text-muted);line-height:1.625}
+.detail-note{margin-top:.75rem;font-family:var(--font-mono);font-size:.6875rem;color:var(--color-text-muted)}
+/* FEATURES */
+.feat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;margin-top:2rem}
+@media(max-width:480px){.feat-grid{grid-template-columns:1fr}}
+.feat-card{border-radius:.5rem;padding:1rem;background:var(--color-surface);cursor:pointer;text-align:left;width:100%;border:1px solid rgba(212,168,83,.12);border-left:3px solid var(--color-accent);transition:filter .15s}
+.feat-card:hover{filter:brightness(1.08)}
+.feat-card h3{font-family:var(--font-heading);font-size:.875rem;font-weight:700;margin-bottom:.375rem}
+.feat-card p{font-family:var(--font-body);font-size:.75rem;color:var(--color-text-muted);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* FOOTER */
+footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem}
+.footer-inner{max-width:64rem;margin:0 auto}
+.footer-top{display:flex;flex-direction:column;gap:2rem}
+@media(min-width:768px){.footer-top{flex-direction:row;justify-content:space-between;align-items:flex-start}}
+.footer-brand h2{font-family:var(--font-heading);font-size:1.5rem;font-weight:700}
+.footer-brand h2 span{color:var(--color-accent)}
+.footer-brand p{margin-top:1rem;font-family:var(--font-body);font-size:.875rem;color:var(--color-text-muted);max-width:28rem;line-height:1.625}
+.footer-date{margin-top:.5rem;font-family:var(--font-mono);font-size:.6875rem;color:rgba(138,133,128,.6)}
+.footer-right{display:flex;flex-direction:column;gap:.75rem}
+@media(min-width:768px){.footer-right{align-items:flex-end}}
+.footer-by{font-family:var(--font-mono);font-size:.625rem;color:rgba(138,133,128,.6);text-transform:uppercase;letter-spacing:.1em}
+.footer-author{display:flex;align-items:center;gap:.75rem}
+.footer-name{font-family:var(--font-heading);font-size:.875rem;font-weight:500}
+.footer-handle{font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted)}
+.footer-socials{display:flex;align-items:center;gap:.625rem}
+.footer-social{color:var(--color-text-muted);transition:color .2s}
+.footer-social:hover{color:var(--color-accent)}
+.footer-bottom{margin-top:3rem;padding-top:1.5rem;border-top:1px solid rgba(42,37,32,.5);text-align:center;font-family:var(--font-body);font-size:.75rem;color:rgba(138,133,128,.6)}
+.footer-bottom a{color:rgba(123,158,184,.6);transition:color .2s}
+.footer-bottom a:hover{color:var(--color-accent)}
+/* FADE */
+.fade-in{opacity:0;transform:translateY(20px);transition:opacity .6s ease,transform .6s ease}
+.fade-in.visible{opacity:1;transform:none}
+.ic{font-family:var(--font-mono);font-size:.875em;background:rgba(123,158,184,.1);padding:.1em .35em;border-radius:3px;color:var(--color-code)}
+</style>
+</head>
+<body>
+
+<nav id="site-nav">
+  <a href="#hero" class="nav-brand">Devxcoder <span>Unpacked</span></a>
+  <div class="nav-links">
+    <a href="#agent-loop" data-section="agent-loop">Loop</a>
+    <a href="#architecture" data-section="architecture">Arch</a>
+    <a href="#tools" data-section="tools">Tools</a>
+    <a href="#commands" data-section="commands">Commands</a>
+    <a href="#hidden-features" data-section="hidden-features">Hidden</a>
+  </div>
+</nav>
+
+<section id="hero">
+  <div class="grid-bg"><div></div></div>
+  <h1>Devxcoder <span>Unpacked</span></h1>
+  <div class="hero-badges">
+    <a href="https://deepwiki.com/zackautocracy/claude-code" target="_blank" rel="noopener noreferrer" class="badge-link badge-dw">
+      <svg width="14" height="14" viewBox="0 0 32 32" fill="currentColor" style="border-radius:3px"><circle cx="16" cy="16" r="14" fill="#007ec6"/></svg>
+      Ask DeepWiki
+    </a>
+    <a href="https://news.ycombinator.com/item?id=47597085" target="_blank" rel="noopener noreferrer" class="badge-link badge-hn">
+      <svg width="14" height="14" viewBox="0 0 16 16"><rect width="16" height="16" rx="2" fill="#ff6600"/><text x="8" y="12" text-anchor="middle" fill="white" font-size="11" font-weight="bold" font-family="sans-serif">Y</text></svg>
+      Featured on Hacker News
+    </a>
+  </div>
+  <p class="hero-desc">What actually happens when you type a message into Claude Code? <em>The agent loop, 50+ tools, multi-agent orchestration, and unreleased features</em>, mapped straight from the source.</p>
+  <div class="stats-grid">
+    <div style="text-align:center"><div class="stat-value">1,900<span class="stat-sup">+</span></div><div class="stat-label">Files</div></div>
+    <div style="text-align:center"><div class="stat-value">519K<span class="stat-sup">+</span></div><div class="stat-label">Lines of Code</div></div>
+    <div style="text-align:center"><div class="stat-value">53<span class="stat-sup">+</span></div><div class="stat-label">Tools</div></div>
+    <div style="text-align:center"><div class="stat-value">95<span class="stat-sup">+</span></div><div class="stat-label">Commands</div></div>
+  </div>
+  <a href="#agent-loop" class="cta-btn">Start exploring <span style="font-size:1.125rem">↓</span></a>
+</section>
+
+<!-- ====== AGENT LOOP ====== -->
+<section id="agent-loop" class="section fade-in">
+  <div class="section-divider"><span class="section-num">01</span><div class="section-line"></div></div>
+  <h2>The Agent Loop</h2>
+  <p class="section-desc">From keypress to rendered response, step by step through the source.</p>
+  <div class="pipeline-wrap" style="margin-top:2.5rem">
+    <svg id="loop-svg" viewBox="0 0 880 150" style="width:100%;min-width:700px;height:auto" role="navigation" aria-label="Agent loop steps">
+      <line x1="60" y1="70" x2="100" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <line x1="140" y1="70" x2="180" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <line x1="220" y1="70" x2="260" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <line x1="300" y1="70" x2="340" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <line x1="380" y1="70" x2="420" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <line x1="460" y1="70" x2="500" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <line x1="540" y1="70" x2="580" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <line x1="620" y1="70" x2="660" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <line x1="700" y1="70" x2="740" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <line x1="780" y1="70" x2="820" y2="70" stroke="#2A2520" stroke-width="2"/>
+      <path d="M 600 90 C 640 175, 320 175, 360 90" fill="none" stroke="#2A2520" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <polygon points="356,92 360,86 364,92" fill="#2A2520"/>
+      <g class="ls" data-i="0" tabindex="0" role="button"><circle cx="40" cy="70" r="20" fill="rgba(212,168,83,.2)" stroke="#D4A853" stroke-width="2" class="lc"/><text x="40" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#D4A853" class="lt" pointer-events="none">1</text><text x="40" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#D4A853" class="ll" pointer-events="none">Input</text></g>
+      <g class="ls" data-i="1" tabindex="0" role="button"><circle cx="120" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="120" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">2</text><text x="120" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Message</text></g>
+      <g class="ls" data-i="2" tabindex="0" role="button"><circle cx="200" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="200" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">3</text><text x="200" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">History</text></g>
+      <g class="ls" data-i="3" tabindex="0" role="button"><circle cx="280" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="280" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">4</text><text x="280" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">System</text></g>
+      <g class="ls" data-i="4" tabindex="0" role="button"><circle cx="360" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="360" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">5</text><text x="360" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">API</text></g>
+      <g class="ls" data-i="5" tabindex="0" role="button"><circle cx="440" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="440" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">6</text><text x="440" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Tokens</text></g>
+      <g class="ls" data-i="6" tabindex="0" role="button"><circle cx="520" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="520" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">7</text><text x="520" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Tools?</text></g>
+      <g class="ls" data-i="7" tabindex="0" role="button"><circle cx="600" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="600" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">8</text><text x="600" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Loop</text></g>
+      <g class="ls" data-i="8" tabindex="0" role="button"><circle cx="680" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="680" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">9</text><text x="680" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Render</text></g>
+      <g class="ls" data-i="9" tabindex="0" role="button"><circle cx="760" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="760" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">10</text><text x="760" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Hooks</text></g>
+      <g class="ls" data-i="10" tabindex="0" role="button"><circle cx="840" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="840" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">11</text><text x="840" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Await</text></g>
+    </svg>
+  </div>
+  <div class="step-card">
+    <div id="loop-overlay" class="play-overlay">
+      <button class="play-overlay-btn" id="start-btn">
+        <svg width="24" height="24" viewBox="0 0 16 16" fill="none"><path d="M5 3L12 8L5 13V3Z" fill="currentColor"/></svg>
+      </button>
+      <p>Watch what happens when you send a message to Claude Code</p>
+    </div>
+    <div class="step-header">
+      <div class="step-title"><span class="step-badge" id="sn">1</span><span id="stitle">User Input</span></div>
+      <a id="sfile" href="#" target="_blank" rel="noopener noreferrer" class="step-file-link">
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4.5 1.5h-2a1 1 0 00-1 1v11a1 1 0 001 1h11a1 1 0 001-1v-2"/><path d="M9.5 1.5h5v5"/><path d="M14.5 1.5l-7 7"/></svg>
+        <span id="sfilename">src/components/TextInput.tsx</span>
+      </a>
+    </div>
+    <div class="step-short" id="sshort">User types a message or pipes input through <code class="ic">stdin</code></div>
+    <div class="step-viz" id="sviz">
+      <div class="terminal-block">
+        <div class="terminal-header"><span class="dot-green"></span> claude-code</div>
+        <div class="terminal-line"><span class="t-prompt">$</span><span class="t-text"> Find all TODO comments in src/ and create a summary<span class="cursor"></span></span></div>
+      </div>
+    </div>
+    <div class="step-note" id="snote">Keyboard input comes from Ink's <code class="ic">TextInput</code> component. In non-interactive mode, it reads from piped <code class="ic">stdin</code> instead.</div>
+    <div class="step-controls">
+      <div class="ctrl-btns">
+        <button class="ctrl-btn" id="prev-btn" disabled>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 3L5 7L9 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="play-btn" id="play-btn">
+          <svg id="play-ico" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5 3L12 8L5 13V3Z" fill="currentColor"/></svg>
+          <svg id="pause-ico" width="14" height="14" viewBox="0 0 16 16" fill="none" style="display:none"><rect x="4" y="3" width="3" height="10" fill="currentColor"/><rect x="9" y="3" width="3" height="10" fill="currentColor"/></svg>
+        </button>
+        <button class="ctrl-btn" id="next-btn">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5 3L9 7L5 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <span class="step-counter"><span id="scur">1</span><span style="color:var(--color-border);margin:0 2px">/</span>11</span>
+      <div class="speed-btns">
+        <button class="speed-btn" data-s="0.5">0.5x</button>
+        <button class="speed-btn active" data-s="1">1x</button>
+        <button class="speed-btn" data-s="2">2x</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====== ARCHITECTURE ====== -->
+<section id="architecture" class="section section-wide fade-in">
+  <div class="section-divider"><span class="section-num">02</span><div class="section-line"></div></div>
+  <h2>Architecture Explorer</h2>
+  <p class="section-desc">Click around the source tree to explore what's inside.</p>
+  <div style="margin-top:2rem">
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#D4A853"></div>Tools &amp; Commands</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#6BA368"></div>Core Processing</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#7B9EB8"></div>UI Layer</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#C17B5E"></div>Infrastructure</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#8A8580"></div>Support &amp; Utilities</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#9B7CB8"></div>Personality &amp; UX</div>
+    </div>
+    <div class="arch-wrap">
+      <svg id="arch-svg" viewBox="0 0 900 500" style="width:100%;height:auto">
+        <g class="an" tabindex="0" role="button" data-n="utils/" data-f="564" data-d="Shared utility modules — the largest directory by far" data-c="#8A8580"><rect x="3" y="3" width="455" height="291" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">utils/</text><text x="11" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">564 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="components/" data-f="389" data-d="React (Ink) components for the terminal UI" data-c="#7B9EB8"><rect x="3" y="297" width="455" height="200" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="317" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">components/</text><text x="11" y="335" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">389 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="commands/" data-f="189" data-d="95 CLI command handlers — from /init to /ultraplan" data-c="#D4A853"><rect x="461" y="3" width="162" height="271" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">commands/</text><text x="469" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">189 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="tools/" data-f="184" data-d="42 built-in tool implementations plus 11 feature-gated tools registered in tools.ts" data-c="#D4A853"><rect x="626" y="3" width="158" height="271" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="634" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">tools/</text><text x="634" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">184 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="services/" data-f="130" data-d="Core service layer — API, MCP, compaction, streaming, analytics" data-c="#6BA368"><rect x="787" y="3" width="110" height="271" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="795" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">services/</text><text x="795" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">130 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="hooks/" data-f="104" data-d="React hooks for terminal UI state management" data-c="#7B9EB8"><rect x="461" y="277" width="211" height="113" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="297" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">hooks/</text><text x="469" y="315" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">104 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="ink/" data-f="96" data-d="Ink framework extensions — React rendering in the terminal via Yoga flexbox" data-c="#7B9EB8"><rect x="461" y="393" width="211" height="104" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="413" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">ink/</text><text x="469" y="431" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">96 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="bridge/" data-f="31" data-d="Remote control infrastructure — control Claude Code from phone or browser" data-c="#C17B5E"><rect x="675" y="277" width="94" height="73" fill="#C17B5E" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="297" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">bridge/</text><text x="683" y="315" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">31 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="constants/" data-f="21" data-d="Configuration constants, feature flags, default values" data-c="#8A8580"><rect x="675" y="353" width="94" height="48" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="373" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">constants/</text><text x="683" y="389" fill="rgba(13,13,13,.6)" font-size="10" font-family="var(--font-mono)">21 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="skills/" data-f="20" data-d="Skill system — loadable prompt modules for specialized tasks" data-c="#D4A853"><rect x="675" y="404" width="94" height="46" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="424" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">skills/</text><text x="683" y="440" fill="rgba(13,13,13,.6)" font-size="10" font-family="var(--font-mono)">20 files</text></g>
+        <g class="an" tabindex="0" role="button" data-n="cli/" data-f="19" data-d="CLI transport layer — stdin/stdout, NDJSON, remote IO" data-c="#C17B5E"><rect x="675" y="453" width="94" height="44" fill="#C17B5E" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="473" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">cli/</text></g>
+        <g class="an" tabindex="0" role="button" data-n="keybindings/" data-f="14" data-d="Terminal keyboard shortcuts and Vim mode bindings" data-c="#7B9EB8"><rect x="772" y="277" width="45" height="66" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an" tabindex="0" role="button" data-n="tasks/" data-f="12" data-d="Background task management for agent sub-tasks" data-c="#6BA368"><rect x="820" y="277" width="38" height="66" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an" tabindex="0" role="button" data-n="buddy/" data-f="6" data-d="AI companion pet — an easter egg with species, rarity, and personality" data-c="#9B7CB8"><rect x="772" y="444" width="44" height="27" fill="#9B7CB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an" tabindex="0" role="button" data-n="vim/" data-f="5" data-d="Vim mode — modal editing keybindings for the terminal UI" data-c="#9B7CB8"><rect x="772" y="474" width="44" height="23" fill="#9B7CB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an" tabindex="0" role="button" data-n="context/" data-f="9" data-d="Context assembly — CLAUDE.md, tools, memory, system prompt" data-c="#6BA368"><rect x="812" y="346" width="29" height="65" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an" tabindex="0" role="button" data-n="memdir/" data-f="8" data-d="Persistent memory directory — session-to-session knowledge" data-c="#6BA368"><rect x="843" y="346" width="25" height="65" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an" tabindex="0" role="button" data-n="state/" data-f="6" data-d="Global state management stores" data-c="#8A8580"><rect x="772" y="414" width="44" height="27" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+      </svg>
+    </div>
+    <div class="arch-info" id="arch-info">
+      <div class="arch-info-name" id="ain" style="color:var(--color-text-muted)">Click a block to explore</div>
+      <div class="arch-info-desc" id="aid"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====== TOOLS ====== -->
+<section id="tools" class="section section-wide fade-in">
+  <div class="section-divider"><span class="section-num">03</span><div class="section-line"></div></div>
+  <h2>Tool System</h2>
+  <p class="section-desc">Every tool Claude Code can call, sorted by category. Click a tool to see details.</p>
+  <div id="tools-body" style="margin-top:1.5rem"></div>
+  <div class="detail-panel" id="tool-panel">
+    <div class="detail-name" id="tp-name"></div>
+    <div class="detail-desc" id="tp-desc"></div>
+    <div class="detail-note" id="tp-note"></div>
+  </div>
+  <p style="text-align:center;font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);margin-top:1.5rem">Click a tool to see details and source</p>
+</section>
+
+<!-- ====== COMMANDS ====== -->
+<section id="commands" class="section section-wide fade-in">
+  <div class="section-divider"><span class="section-num">04</span><div class="section-line"></div></div>
+  <h2>Command Catalog</h2>
+  <p class="section-desc">Every slash command extracted from the source, by category.</p>
+  <div id="cmds-body" style="margin-top:1.5rem"></div>
+  <div class="detail-panel" id="cmd-panel">
+    <div class="detail-name" id="cp-name"></div>
+    <div class="detail-desc" id="cp-desc"></div>
+  </div>
+  <p style="text-align:center;font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);margin-top:1.5rem">Click a command to see details and source code</p>
+</section>
+
+<!-- ====== HIDDEN FEATURES ====== -->
+<section id="hidden-features" class="section fade-in">
+  <div class="section-divider"><span class="section-num">05</span><div class="section-line"></div></div>
+  <h2>Hidden Features</h2>
+  <p class="section-desc">Stuff that's in the code but not shipped yet. Feature-flagged, env-gated, or just commented out.</p>
+  <div class="feat-grid" id="feat-grid"></div>
+  <div class="detail-panel" id="feat-panel" style="margin-top:1rem">
+    <div class="detail-name" id="fp-name"></div>
+    <div class="detail-desc" id="fp-desc"></div>
+  </div>
+  <p style="text-align:center;font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);margin-top:1rem">Click a feature to explore</p>
+</section>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <h2>Devxcoder <span>Unpacked</span></h2>
+        <p>Unofficial. Not affiliated with Anthropic. Based on publicly available source code, so some things might be wrong or outdated. Curation assisted by AI.</p>
+        <p class="footer-date">Analysis date: March 31, 2026</p>
+      </div>
+      <div class="footer-right">
+        <div class="footer-socials">
+          <a href="https://github.com/DevCraftXCoder" target="_blank" rel="noopener noreferrer" class="footer-social" aria-label="GitHub">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>Analysis based on the Claude Code source shared in <a href="https://x.com/Fried_rice/status/2038894956459290963" target="_blank" rel="noopener noreferrer">this post by @Fried_rice</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+// === DATA ===
+const STEPS=[
+  {n:1,title:'User Input',file:'src/components/TextInput.tsx',url:'https://github.com/zackautocracy/claude-code/blob/main/src/components/TextInput.tsx',short:'User types a message or pipes input through <code class="ic">stdin</code>',note:'Keyboard input comes from Ink\'s <code class="ic">TextInput</code> component. In non-interactive mode, it reads from piped <code class="ic">stdin</code> instead.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> claude-code</div><div class="terminal-line"><span class="t-prompt">$</span><span class="t-text"> Find all TODO comments in src/ and create a summary<span class="cursor"></span></span></div></div>`},
+  {n:2,title:'Message Creation',file:'src/utils/messageUtils.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/messageUtils.ts',short:'Raw text is wrapped into a structured message object with role, content, and metadata',note:'Messages are typed <code class="ic">UserMessage | AssistantMessage | ToolResultMessage</code>. Attachments are embedded as multipart content blocks.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> messageUtils.ts</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#7b9eb8"> { role: <span style="color:#d4a853">"user"</span>, content: [{ type: <span style="color:#d4a853">"text"</span>, text: <span style="color:#d4a853">"..."</span> }] }</span></div></div>`},
+  {n:3,title:'History Append',file:'src/utils/conversationHistory.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/conversationHistory.ts',short:'Message is appended to the in-memory conversation history array',note:'History is maintained in memory and serialized to disk for <code class="ic">--resume</code>. Compaction runs automatically when the context window fills.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> conversation history</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> messages: [ ...prev, <span style="color:#6ba368">newMessage</span> ] → 7 messages</span></div></div>`},
+  {n:4,title:'System Prompt Assembly',file:'src/context/index.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/context/index.ts',short:'CLAUDE.md files, tools list, memory, and dynamic context are assembled into the system prompt',note:'The system prompt is rebuilt every turn. CLAUDE.md files from the current directory up to root are all included. Tool schemas are embedded inline.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> system prompt assembly</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> CLAUDE.md (3 files) + 53 tools + memory + env</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#d4a853"> ~18,000 tokens assembled</span></div></div>`},
+  {n:5,title:'API Streaming',file:'src/services/apiService.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/services/apiService.ts',short:'Request is streamed to the Anthropic API with retry logic and rate-limit handling',note:'Uses <code class="ic">messages.stream()</code> from the Anthropic SDK. Rate limit retries use exponential backoff. Requests are tracked for cost accounting.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> streaming to claude-opus-4</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> POST /v1/messages  stream: <span style="color:#6ba368">true</span></span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#d4a853"> ████████░░░░░░ streaming...</span></div></div>`},
+  {n:6,title:'Token Parsing',file:'src/utils/streamParser.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/streamParser.ts',short:'Streaming SSE events are parsed into text deltas and tool use blocks in real time',note:'The parser handles <code class="ic">content_block_start</code>, <code class="ic">content_block_delta</code>, and <code class="ic">message_delta</code> events. Text is rendered incrementally.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> token stream</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#7b9eb8"> text_delta: <span style="color:#e8e4df">"I'll search for TODO comments..."</span></span></div></div>`},
+  {n:7,title:'Tool Detection',file:'src/utils/toolParser.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/toolParser.ts',short:'Response is scanned for tool_use content blocks — if found, tool execution begins',note:'If the response contains only text, we skip to step 9. Tool calls are validated against registered schemas before execution.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> tool detection</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#d4a853"> tool_use detected: <span style="color:#6ba368">Bash</span></span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> input: { cmd: "grep -r TODO src/" }</span></div></div>`},
+  {n:8,title:'Tool Execution Loop',file:'src/tools/index.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/tools/index.ts',short:'Each tool call is dispatched to its handler, which may require user permission',note:'Permission checks consult the allow-list from <code class="ic">settings.json</code>. Results are collected and sent back as tool_result blocks. The loop repeats until no tool calls remain.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> tool execution</div><div class="terminal-line"><span class="t-prompt">✓</span><span class="t-text" style="color:#6ba368"> Bash: grep -r TODO src/ --include='*.ts'</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> 23 matches found in 8 files</span></div></div>`},
+  {n:9,title:'Response Rendering',file:'src/components/ResponseRenderer.tsx',url:'https://github.com/zackautocracy/claude-code/blob/main/src/components/ResponseRenderer.tsx',short:'Final text response is rendered to the terminal via Ink (React + Yoga flexbox)',note:'Markdown is parsed and syntax-highlighted. Code blocks get language-aware highlighting. Long responses stream token-by-token as they arrive.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> response rendered</div><div class="terminal-line"><span class="t-prompt">●</span><span class="t-text" style="color:#e8e4df"> Found 23 TODO comments across 8 files:</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt"> </span><span class="t-text" style="color:#7b9eb8"> src/utils/apiService.ts:42 — TODO: retry logic</span></div></div>`},
+  {n:10,title:'Post-Sampling Hooks',file:'src/services/hooksService.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/services/hooksService.ts',short:'PostToolUse and Stop hooks fire, running user-defined shell commands',note:'Hook exit code 2 surfaces a blocking error to Claude. Hooks can modify tool output, block actions, or trigger side effects like notifications.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> hooks: PostToolUse → Stop</div><div class="terminal-line"><span class="t-prompt">✓</span><span class="t-text" style="color:#6ba368"> verify-docs-updated.cjs (exit 0)</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">✓</span><span class="t-text" style="color:#6ba368"> cli-task-completion.cjs (exit 0)</span></div></div>`},
+  {n:11,title:'Await Next Input',file:'src/components/TextInput.tsx',url:'https://github.com/zackautocracy/claude-code/blob/main/src/components/TextInput.tsx',short:'Cursor returns to the input prompt. Loop waits for the next user message',note:'The loop is now idle. Idle monitors can fire background tasks. Typing a new message restarts from step 1.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> awaiting input</div><div class="terminal-line"><span class="t-prompt">$</span><span class="t-text"> <span class="cursor"></span></span></div></div>`}
+];
+
+const TOOLS=[
+  {cat:'File System',color:'#D4A853',items:[
+    {n:'Read',d:'Read the contents of a file from the local filesystem, with optional offset/limit for large files.'},
+    {n:'Write',d:'Write content to a file on the local filesystem. Creates directories as needed.'},
+    {n:'Edit',d:'Perform exact string replacements in files. Preferred for modifying existing files.'},
+    {n:'MultiEdit',d:'Apply multiple edits to a single file in one operation.'},
+    {n:'Glob',d:'Fast file pattern matching — finds files by name pattern, sorted by modification time.'},
+    {n:'LS',d:'List directory contents with file metadata.'},
+    {n:'NotebookRead',d:'Read and display Jupyter notebooks (.ipynb), combining code, text, and visualizations.'},
+    {n:'NotebookEdit',d:'Edit Jupyter notebook cells — modify code, markdown, or raw cells.'}
+  ]},
+  {cat:'Shell & Code',color:'#6BA368',items:[
+    {n:'Bash',d:'Execute shell commands with optional timeout and background execution support.'},
+    {n:'Grep',d:'Search file contents using ripgrep — supports regex, file type filters, and context lines.'},
+    {n:'Task',d:'Launch a sub-agent with its own context window to handle complex multi-step tasks.'}
+  ]},
+  {cat:'Web & Network',color:'#7B9EB8',items:[
+    {n:'WebFetch',d:'Fetch content from a URL and convert HTML to readable markdown.'},
+    {n:'WebSearch',d:'Search the web using Brave Search API and return structured results.'}
+  ]},
+  {cat:'Agent & Memory',color:'#9B7CB8',items:[
+    {n:'Agent',d:'Spawn a specialized sub-agent with a specific role, tools, and model selection.'},
+    {n:'SendMessage',d:'Send a message to a running sub-agent to continue it with new context.'},
+    {n:'TaskCreate',d:'Create a task tracking entry for multi-step work within the current session.'},
+    {n:'TaskUpdate',d:'Update a task\'s status — set to in_progress, completed, or blocked.'},
+    {n:'TaskList',d:'List all tasks for the current session with their statuses.'},
+    {n:'TaskGet',d:'Get details about a specific task by ID.'},
+    {n:'TaskOutput',d:'Retrieve the output or result of a completed task.'},
+    {n:'TaskStop',d:'Stop a running task or background agent.'}
+  ]},
+  {cat:'Workflow & Orchestration',color:'#C17B5E',items:[
+    {n:'Workflow',d:'Execute a deterministic multi-agent orchestration script with fan-out, pipeline, and parallel primitives.'},
+    {n:'EnterPlanMode',d:'Switch into plan mode to design implementation approaches before coding.'},
+    {n:'ExitPlanMode',d:'Exit plan mode and present the finalized plan for user approval.'},
+    {n:'AskUserQuestion',d:'Ask the user one or more structured multiple-choice questions.'},
+    {n:'ScheduleWakeup',d:'Schedule a delayed re-invocation in loop dynamic mode with a custom prompt.'}
+  ]},
+  {cat:'MCP & Extensions',color:'#8A8580',items:[
+    {n:'ToolSearch',d:'Fetch full schema definitions for deferred tools so they can be called.'},
+    {n:'Skill',d:'Execute a named skill (slash command) within the main conversation context.'},
+    {n:'Monitor',d:'Stream events from a background process — each stdout line triggers a notification.'},
+    {n:'LSP',d:'Query the Language Server Protocol for code intelligence — go-to-definition, diagnostics, hover.'}
+  ]},
+  {cat:'Feature-Gated 🔒',color:'#C17B5E',items:[
+    {n:'ComputerUse',d:'Control the desktop — click, type, screenshot, and interact with GUI applications.',locked:true},
+    {n:'BashSandbox',d:'Execute commands in a sandboxed container with configurable network and filesystem isolation.',locked:true},
+    {n:'KairosMemory',d:'Persistent cross-session memory via the Kairos feature. Consolidates and retrieves session knowledge.',locked:true},
+    {n:'UDSInbox',d:'Send and receive messages between Claude Code sessions over Unix domain sockets.',locked:true}
+  ]}
+];
+
+const CMDS=[
+  {cat:'Session & Display',color:'#7B9EB8',items:[
+    {n:'/help',d:'Show available commands and usage information'},
+    {n:'/clear',d:'Clear the conversation history and start fresh'},
+    {n:'/compact',d:'Compact the conversation to free up context window space'},
+    {n:'/status',d:'Show current session status — model, context usage, costs'},
+    {n:'/cost',d:'Display token usage and estimated cost for this session'},
+    {n:'/config',d:'View and edit Claude Code configuration settings'},
+    {n:'/settings',d:'Open the settings editor for global or project-level config'},
+    {n:'/theme',d:'Switch the terminal color theme'},
+    {n:'/rename',d:'Rename the current conversation'},
+    {n:'/exit',d:'Exit Claude Code and end the session'}
+  ]},
+  {cat:'Model & Mode',color:'#D4A853',items:[
+    {n:'/model',d:'Switch the active AI model for this session'},
+    {n:'/fast',d:'Toggle fast mode — uses Opus with faster output settings'},
+    {n:'/plan',d:'Enter planning mode to design an approach before coding'},
+    {n:'/think',d:'Enable extended thinking for complex reasoning tasks'},
+    {n:'/budget',d:'Set a token budget target for this session (+100k, +500k, etc.)'}
+  ]},
+  {cat:'Tools & Permissions',color:'#6BA368',items:[
+    {n:'/allow',d:'Approve a tool or action for the rest of the session'},
+    {n:'/deny',d:'Block a tool or action pattern from running'},
+    {n:'/permissions',d:'View and manage all current permission settings'},
+    {n:'/tools',d:'List all available tools and their current status'},
+    {n:'/hooks',d:'View all registered hooks and their trigger conditions'},
+    {n:'/sandbox',d:'Configure command sandboxing settings'}
+  ]},
+  {cat:'Project & Git',color:'#C17B5E',items:[
+    {n:'/init',d:'Initialize Claude Code in a new project — creates CLAUDE.md'},
+    {n:'/doctor',d:'Diagnose project setup issues — checks git, CLAUDE.md, MCP servers'},
+    {n:'/commit',d:'Create a git commit with an AI-generated message'},
+    {n:'/pr',d:'Create or update a GitHub pull request'},
+    {n:'/issue',d:'Create or view GitHub issues'},
+    {n:'/worktree',d:'Manage git worktrees for parallel isolated development'},
+    {n:'/resume',d:'Resume a previous conversation from disk'}
+  ]},
+  {cat:'Agents & Workflows',color:'#9B7CB8',items:[
+    {n:'/agents',d:'List all available agent types in the registry'},
+    {n:'/workflows',d:'View running workflow tasks and their live progress'},
+    {n:'/loop',d:'Run a prompt or slash command on a recurring interval'},
+    {n:'/schedule',d:'Create or manage scheduled remote agents (cron routines)'},
+    {n:'/code-review',d:'Review the current diff for correctness bugs and simplification opportunities'},
+    {n:'/simplify',d:'Review changed code for reuse, simplification, and efficiency cleanups'},
+    {n:'/plugin',d:'Manage Claude Code plugins — install, list, remove'},
+    {n:'/ide',d:'Manage IDE integrations and show connection status'},
+    {n:'/upgrade',d:'Upgrade to Max plan for higher rate limits'},
+    {n:'/release-notes',d:'View release notes for the current Claude Code version'},
+    {n:'/privacy-settings',d:'Configure privacy and data sharing settings'},
+    {n:'/btw',d:'Ask a quick side question without interrupting the main conversation'},
+    {n:'/ultraplan',d:'Run an advanced long-horizon plan on Opus-class models',locked:true},
+    {n:'/advisor',d:'Configure the advisor model for a second-opinion mode',locked:true},
+    {n:'/remote-control',d:'Connect this terminal for remote-control sessions',locked:true},
+    {n:'/voice',d:'Toggle voice mode for audio input/output',locked:true},
+    {n:'/desktop',d:'Continue the current session in Claude Desktop',locked:true},
+    {n:'/chrome',d:'Claude in Chrome Beta settings',locked:true},
+    {n:'/mobile',d:'Show QR code to download the Claude mobile app',locked:true}
+  ]}
+];
+
+const FEATS=[
+  {n:'Buddy',d:'A virtual pet that lives in your terminal. Species and rarity are derived from your account ID. Can be fed, named, and evolves over time.',c:'#D4A853'},
+  {n:'Kairos',d:'Persistent mode with memory consolidation between sessions and autonomous background actions. Reviews session transcripts and pre-seeds next session context.',c:'#D4A853'},
+  {n:'UltraPlan',d:'Long planning sessions on Opus-class models, up to 30-minute execution windows with hierarchical plan decomposition and STOP gates.',c:'#9B7CB8'},
+  {n:'Coordinator Mode',d:'A lead agent breaks tasks apart, spawns parallel workers in isolated git worktrees, and collects results. Built-in multi-agent orchestration primitive.',c:'#C17B5E'},
+  {n:'Bridge',d:'Control Claude Code from your phone or a browser. Full remote session with permission approvals — companion mobile app can approve, send messages, and view conversations.',c:'#7B9EB8'},
+  {n:'Daemon Mode',d:'Run sessions in the background with --bg. Uses tmux under the hood. Session continues running even when the terminal closes.',c:'#6BA368'},
+  {n:'UDS Inbox',d:'Sessions talk to each other over Unix domain sockets. Each session registers a socket — other sessions or scripts can send messages to a running session\'s inbox.',c:'#8A8580'},
+  {n:'Auto-Dream',d:'Between sessions, the AI reviews what happened and organizes what it learned. Reads recent session transcripts, extracts patterns, writes structured summaries to memdir/.',c:'#9B7CB8'}
+];
+
+// === NAV ===
+const nav=document.getElementById('site-nav');
+window.addEventListener('scroll',()=>{
+  nav.classList.toggle('scrolled',scrollY>50);
+  const secs=['agent-loop','architecture','tools','commands','hidden-features'];
+  let a='';
+  secs.forEach(id=>{const el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<120)a=id;});
+  document.querySelectorAll('.nav-links a[data-section]').forEach(l=>l.classList.toggle('active',l.dataset.section===a));
+},{passive:true});
+
+// === FADE IN ===
+const fo=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');fo.unobserve(e.target);}}),{rootMargin:'-60px'});
+document.querySelectorAll('.fade-in').forEach(el=>fo.observe(el));
+
+// === LOOP ===
+let ci=0,playing=false,spd=1,timer=null,started=false;
+function rs(i){
+  const s=STEPS[i];
+  document.getElementById('sn').textContent=s.n;
+  document.getElementById('stitle').textContent=s.title;
+  document.getElementById('sfilename').textContent=s.file;
+  document.getElementById('sfile').href=s.url;
+  document.getElementById('sshort').innerHTML=s.short;
+  document.getElementById('sviz').innerHTML=s.viz;
+  document.getElementById('snote').innerHTML=s.note;
+  document.getElementById('scur').textContent=s.n;
+  document.getElementById('prev-btn').disabled=i===0;
+  document.querySelectorAll('.ls').forEach((g,x)=>{
+    const c=g.querySelector('.lc'),t=g.querySelector('.lt'),l=g.querySelector('.ll');
+    if(x===i){c.setAttribute('fill','rgba(212,168,83,.2)');c.setAttribute('stroke','#D4A853');c.setAttribute('filter','drop-shadow(0 0 8px rgba(212,168,83,.4))');t.setAttribute('fill','#D4A853');l.setAttribute('fill','#D4A853');}
+    else{c.setAttribute('fill','rgba(26,26,26,1)');c.setAttribute('stroke','#2A2520');c.setAttribute('filter','none');t.setAttribute('fill','#8A8580');l.setAttribute('fill','#5A5550');}
+  });
+}
+function go(){playing=true;document.getElementById('play-ico').style.display='none';document.getElementById('pause-ico').style.display='';tick();}
+function stop(){playing=false;clearTimeout(timer);document.getElementById('play-ico').style.display='';document.getElementById('pause-ico').style.display='none';}
+function tick(){if(!playing)return;timer=setTimeout(()=>{ci=(ci+1)%11;rs(ci);tick();},3000/spd);}
+function begin(){if(!started){started=true;document.getElementById('loop-overlay').style.display='none';}go();}
+document.getElementById('start-btn').onclick=begin;
+document.getElementById('play-btn').onclick=()=>{if(!started){begin();return;}playing?stop():go();};
+document.getElementById('prev-btn').onclick=()=>{stop();ci=Math.max(0,ci-1);rs(ci);};
+document.getElementById('next-btn').onclick=()=>{if(!started){started=true;document.getElementById('loop-overlay').style.display='none';}stop();ci=(ci+1)%11;rs(ci);};
+document.querySelectorAll('.speed-btn').forEach(b=>b.onclick=()=>{spd=parseFloat(b.dataset.s);document.querySelectorAll('.speed-btn').forEach(x=>x.classList.toggle('active',x===b));if(playing){clearTimeout(timer);tick();}});
+document.querySelectorAll('.ls').forEach((g,i)=>{
+  g.onclick=()=>{if(!started){started=true;document.getElementById('loop-overlay').style.display='none';}stop();ci=i;rs(ci);};
+  g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.click();}};
+});
+rs(0);
+
+// === ARCH ===
+const ain=document.getElementById('ain'),aid=document.getElementById('aid');
+let selNode=null;
+document.querySelectorAll('.an').forEach(n=>{
+  n.onclick=()=>{
+    if(selNode)selNode.querySelector('.ar').style.filter='';
+    selNode=n;n.querySelector('.ar').style.filter='brightness(1.4)';
+    ain.style.color=n.dataset.c||'#8A8580';
+    ain.textContent=`${n.dataset.n} — ${n.dataset.f} files`;
+    aid.textContent=n.dataset.d||'';
+  };
+  n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();n.click();}};
+});
+
+// === TOOLS ===
+function mkCat(data,bodyId,panelId,nameId,descId,noteId){
+  const body=document.getElementById(bodyId);
+  const panel=document.getElementById(panelId);
+  const pname=document.getElementById(nameId);
+  const pdesc=document.getElementById(descId);
+  const pnote=noteId?document.getElementById(noteId):null;
+  data.forEach(cat=>{
+    const h=document.createElement('div');h.className='cat-header';
+    h.innerHTML=`<div class="cat-bar" style="background:${cat.color}"></div><span class="cat-name" style="color:${cat.color}">${cat.cat||cat.name}</span><span class="cat-count" style="background:${cat.color}18;color:${cat.color}">${cat.items.length}</span><div class="cat-line" style="background:${cat.color}25"></div>`;
+    const g=document.createElement('div');g.className='tag-grid';
+    (cat.items||[]).forEach(t=>{
+      const b=document.createElement('button');b.className='tag-btn';
+      b.style.cssText=`background:${cat.color}0a;border-color:${cat.color}25`;
+      b.innerHTML=`<span style="color:var(--color-text);font-weight:500">${t.n}</span>${t.locked?'<span style="font-size:9px;opacity:.7">🔒</span>':''}`;
+      b.onclick=()=>{
+        pname.textContent=t.n;pname.style.color=cat.color;
+        pdesc.textContent=t.d;
+        if(pnote)pnote.textContent=t.locked?'🔒 Feature-gated — not available in standard builds':'';
+        panel.classList.add('open');panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+      };
+      g.appendChild(b);
+    });
+    body.appendChild(h);body.appendChild(g);
+  });
+}
+mkCat(TOOLS,'tools-body','tool-panel','tp-name','tp-desc','tp-note');
+mkCat(CMDS,'cmds-body','cmd-panel','cp-name','cp-desc',null);
+
+// === FEATURES ===
+const fg=document.getElementById('feat-grid');
+const fp=document.getElementById('feat-panel'),fpn=document.getElementById('fp-name'),fpd=document.getElementById('fp-desc');
+FEATS.forEach(f=>{
+  const c=document.createElement('button');c.className='feat-card';
+  c.innerHTML=`<h3>${f.n}</h3><p>${f.d}</p>`;
+  c.onclick=()=>{fpn.textContent=f.n;fpn.style.color=f.c;fpd.textContent=f.d;fp.classList.add('open');fp.scrollIntoView({behavior:'smooth',block:'nearest'});};
+  fg.appendChild(c);
+});
+</script>
+</body>
+</html>
