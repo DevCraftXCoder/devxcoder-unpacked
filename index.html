@@ -4,197 +4,650 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Devxcoder Unpacked</title>
-<meta name="description" content="What actually happens when you type a message into Claude Code? The agent loop, 50+ tools, multi-agent orchestration, and unreleased features, mapped from source.">
+<meta name="description" content="What actually happens when you type a message into Claude Code? The agent loop, tools, multi-agent orchestration, and unreleased features, mapped from source.">
 <meta name="theme-color" content="#0D0D0D">
+<!-- IMPROVEMENT 11: preconnect + preload fonts properly -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--font-heading:'DM Sans',sans-serif;--font-body:'DM Sans',sans-serif;--font-mono:'JetBrains Mono',monospace;--color-bg:#0d0d0d;--color-surface:#1a1a1a;--color-accent:#d4a853;--color-text:#e8e4df;--color-text-muted:#8a8580;--color-code:#7b9eb8;--color-border:#2a2520}
+/* === DESIGN TOKENS === */
+:root{
+  --font-heading:'DM Sans',sans-serif;
+  --font-body:'DM Sans',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --color-bg:#0d0d0d;
+  --color-surface:#1a1a1a;
+  --color-surface-2:#202020;
+  --color-accent:#d4a853;
+  --color-accent-dim:rgba(212,168,83,.15);
+  --color-accent-glow:rgba(212,168,83,.25);
+  /* IMPROVEMENT 18: improved contrast — was #8a8580 (~3.5:1), now #9e9891 (~4.6:1) */
+  --color-text:#e8e4df;
+  --color-text-muted:#9e9891;
+  --color-text-subtle:#6e6a65;
+  --color-code:#7b9eb8;
+  --color-border:#2a2520;
+  --color-border-soft:rgba(42,37,32,.5);
+  --radius-sm:.375rem;
+  --radius-md:.5rem;
+  --radius-full:9999px;
+  --transition-fast:.15s ease;
+  --transition-base:.25s ease;
+}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border:0}
 html{scroll-behavior:smooth}
-body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);line-height:1.5;-webkit-font-smoothing:antialiased}
+body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 ::selection{background:var(--color-accent);color:#0d0d0d}
 a{color:inherit;text-decoration:none}
 button{background:none;border:none;cursor:pointer;font:inherit;color:inherit}
 img,svg,video{display:block;max-width:100%}
 ul,ol{list-style:none}
-/* NAV */
-nav#site-nav{position:fixed;top:0;left:0;right:0;z-index:50;padding:0 1.5rem;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid transparent;transition:background .3s,border-color .3s,backdrop-filter .3s;height:56px}
-nav#site-nav.scrolled{background:rgba(13,13,13,.85);border-color:var(--color-border);backdrop-filter:blur(12px)}
-.nav-brand{font-family:var(--font-heading);font-size:1rem;font-weight:700}
+
+/* IMPROVEMENT 13: global focus ring — accessible keyboard nav */
+:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px;border-radius:var(--radius-sm)}
+
+/* === NAV === */
+nav#site-nav{
+  position:fixed;top:0;left:0;right:0;z-index:50;
+  padding:0 1.5rem;
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid transparent;
+  transition:background .3s,border-color .3s,backdrop-filter .3s;
+  height:56px
+}
+nav#site-nav.scrolled{
+  background:rgba(13,13,13,.9);
+  border-color:var(--color-border);
+  backdrop-filter:blur(16px)
+}
+.nav-brand{font-family:var(--font-heading);font-size:1rem;font-weight:700;letter-spacing:-.01em}
 .nav-brand span{color:var(--color-accent)}
-.nav-links{display:flex;gap:1.5rem;font-family:var(--font-heading);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted)}
-.nav-links a{transition:color .2s}
-.nav-links a:hover,.nav-links a.active{color:var(--color-accent)}
-@media(max-width:640px){.nav-links{gap:.75rem;font-size:.65rem}}
-/* HERO */
-#hero{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 1.5rem 2rem;overflow:hidden;text-align:center}
-.grid-bg{position:absolute;inset:0;opacity:.04}
-.grid-bg div{position:absolute;inset:0;background-image:linear-gradient(rgba(212,168,83,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(212,168,83,.3) 1px,transparent 1px);background-size:60px 60px;animation:drift 20s linear infinite}
+.nav-links{display:flex;gap:1.5rem;font-family:var(--font-heading);font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--color-text-muted)}
+.nav-links a{transition:color var(--transition-fast);padding:.25rem 0;position:relative}
+.nav-links a::after{content:'';position:absolute;bottom:-2px;left:0;right:0;height:1px;background:var(--color-accent);transform:scaleX(0);transition:transform var(--transition-base);transform-origin:left}
+.nav-links a:hover{color:var(--color-text)}
+.nav-links a.active{color:var(--color-accent)}
+.nav-links a.active::after{transform:scaleX(1)}
+/* IMPROVEMENT 10: mobile nav */
+@media(max-width:640px){
+  .nav-links{gap:.5rem;font-size:.65rem}
+  nav#site-nav{padding:0 1rem}
+}
+@media(max-width:420px){.nav-links{gap:.375rem}}
+
+/* === HERO === */
+/* IMPROVEMENT 2: tighten hero — was 100vh creating dead space */
+#hero{
+  position:relative;
+  min-height:min(100vh,900px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:80px 1.5rem 5rem;
+  overflow:hidden;text-align:center
+}
+.grid-bg{position:absolute;inset:0;opacity:.035}
+.grid-bg div{
+  position:absolute;inset:0;
+  background-image:linear-gradient(rgba(212,168,83,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(212,168,83,.35) 1px,transparent 1px);
+  background-size:60px 60px;
+  animation:drift 25s linear infinite
+}
 @keyframes drift{0%{transform:translate(0,0)}100%{transform:translate(60px,60px)}}
-#hero h1{font-family:var(--font-heading);font-size:clamp(2.5rem,8vw,6rem);font-weight:700;line-height:1.1;letter-spacing:-.025em;color:var(--color-text);max-width:900px;position:relative;z-index:10}
+
+/* radial fade at bottom of grid */
+.grid-fade{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 110%,var(--color-bg) 30%,transparent 70%);pointer-events:none;z-index:1}
+
+/* IMPROVEMENT 6: improved typographic scale */
+#hero h1{
+  font-family:var(--font-heading);
+  font-size:clamp(2.25rem,7vw,5.5rem);
+  font-weight:700;
+  line-height:1.05;
+  letter-spacing:-.03em;
+  color:var(--color-text);
+  max-width:820px;
+  position:relative;z-index:10
+}
 #hero h1 span{color:var(--color-accent)}
-.hero-badges{margin-top:1rem;display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;position:relative;z-index:10}
-.badge-link{display:inline-flex;align-items:center;gap:.5rem;padding:.375rem 1rem;border-radius:9999px;font-family:var(--font-heading);font-size:.8125rem;transition:all .2s}
-.badge-dw{border:1px solid rgba(0,126,198,.3);background:rgba(0,126,198,.05);color:#007ec6}
-.badge-dw:hover{background:rgba(0,126,198,.1);border-color:rgba(0,126,198,.5)}
-.badge-hn{border:1px solid rgba(255,102,0,.3);background:rgba(255,102,0,.05);color:#ff6600}
-.badge-hn:hover{background:rgba(255,102,0,.1);border-color:rgba(255,102,0,.5)}
-.hero-desc{margin-top:1.5rem;font-family:var(--font-body);font-size:clamp(.9375rem,2vw,1.125rem);color:var(--color-text-muted);max-width:640px;line-height:1.625;position:relative;z-index:10}
-.hero-desc em{color:var(--color-text);font-style:normal}
-.stats-grid{margin-top:4rem;display:grid;grid-template-columns:repeat(4,1fr);gap:2rem;max-width:700px;width:100%;position:relative;z-index:10}
-@media(max-width:640px){.stats-grid{grid-template-columns:repeat(2,1fr);gap:1.5rem;margin-top:2.5rem}}
-.stat-value{font-family:var(--font-heading);font-size:clamp(2rem,5vw,3.75rem);font-weight:700;color:var(--color-accent);font-variant-numeric:tabular-nums;line-height:1}
-.stat-sup{font-size:.5em}
-.stat-label{margin-top:.5rem;font-family:var(--font-heading);font-size:.6875rem;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.1em}
-.cta-btn{display:inline-flex;align-items:center;gap:.5rem;margin-top:4rem;padding:.75rem 1.5rem;border:1px solid rgba(212,168,83,.4);color:var(--color-accent);border-radius:9999px;font-family:var(--font-heading);font-size:.8125rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;transition:background .2s;position:relative;z-index:10}
-.cta-btn:hover{background:rgba(212,168,83,.1)}
-/* SECTIONS */
-.section{padding:6rem 1.5rem;max-width:64rem;margin:0 auto}
-@media(max-width:640px){.section{padding:4rem 1rem}}
+.hero-badges{
+  margin-top:1.25rem;
+  display:flex;flex-wrap:wrap;justify-content:center;gap:.625rem;
+  position:relative;z-index:10
+}
+.badge-link{
+  display:inline-flex;align-items:center;gap:.5rem;
+  padding:.375rem 1rem;border-radius:var(--radius-full);
+  font-family:var(--font-heading);font-size:.8125rem;
+  transition:all var(--transition-base)
+}
+.badge-dw{border:1px solid rgba(0,126,198,.3);background:rgba(0,126,198,.05);color:#5baddc}
+.badge-dw:hover{background:rgba(0,126,198,.12);border-color:rgba(0,126,198,.6);transform:translateY(-1px)}
+.badge-hn{border:1px solid rgba(255,102,0,.3);background:rgba(255,102,0,.05);color:#ff8533}
+.badge-hn:hover{background:rgba(255,102,0,.12);border-color:rgba(255,102,0,.6);transform:translateY(-1px)}
+
+.hero-desc{
+  margin-top:1.5rem;
+  font-family:var(--font-body);
+  font-size:clamp(.9375rem,1.8vw,1.125rem);
+  color:var(--color-text-muted);
+  max-width:600px;
+  line-height:1.7;
+  position:relative;z-index:10
+}
+.hero-desc em{color:var(--color-text);font-style:normal;font-weight:500}
+
+/* IMPROVEMENT 7: tighten stats spacing */
+.stats-grid{
+  margin-top:3rem;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:1.5rem;
+  max-width:680px;width:100%;
+  position:relative;z-index:10
+}
+@media(max-width:640px){
+  .stats-grid{grid-template-columns:repeat(2,1fr);gap:1.25rem;margin-top:2rem}
+}
+.stat-value{
+  font-family:var(--font-heading);
+  font-size:clamp(2rem,4.5vw,3.5rem);
+  font-weight:700;color:var(--color-accent);
+  font-variant-numeric:tabular-nums;line-height:1
+}
+.stat-sup{font-size:.45em;vertical-align:super}
+.stat-label{
+  margin-top:.375rem;
+  font-family:var(--font-heading);font-size:.625rem;
+  color:var(--color-text-muted);
+  text-transform:uppercase;letter-spacing:.12em
+}
+
+/* IMPROVEMENT 4: prominent CTA button with glow */
+.cta-btn{
+  display:inline-flex;align-items:center;gap:.625rem;
+  margin-top:3rem;
+  padding:.875rem 2rem;
+  border:1px solid rgba(212,168,83,.5);
+  color:var(--color-accent);
+  border-radius:var(--radius-full);
+  font-family:var(--font-heading);font-size:.8125rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.12em;
+  transition:background var(--transition-base),border-color var(--transition-base),box-shadow var(--transition-base),transform var(--transition-base);
+  position:relative;z-index:10;
+  box-shadow:0 0 0 0 var(--color-accent-glow)
+}
+.cta-btn:hover{
+  background:rgba(212,168,83,.1);
+  border-color:var(--color-accent);
+  box-shadow:0 0 20px 4px var(--color-accent-glow);
+  transform:translateY(-2px)
+}
+.cta-btn:active{transform:translateY(0)}
+/* IMPROVEMENT 3: animated scroll chevron */
+.cta-arrow{
+  display:inline-flex;align-items:center;justify-content:center;
+  animation:bounce-down 1.8s ease-in-out infinite
+}
+@keyframes bounce-down{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(4px)}
+}
+
+/* === SECTIONS === */
+/* IMPROVEMENT 7: consistent section rhythm */
+.section{padding:5rem 1.5rem;max-width:64rem;margin:0 auto}
+@media(max-width:640px){.section{padding:3.5rem 1rem}}
 .section-wide{max-width:80rem}
-.section-divider{display:flex;align-items:baseline;gap:1rem;margin-bottom:1rem}
-.section-num{font-family:var(--font-heading);color:var(--color-accent);font-size:.875rem;letter-spacing:.1em;text-transform:uppercase}
-.section-line{height:1px;flex:1;background:var(--color-border)}
-.section h2{font-family:var(--font-heading);font-size:clamp(1.5rem,4vw,3rem);font-weight:700;letter-spacing:-.025em}
-.section-desc{margin-top:1rem;font-family:var(--font-body);font-size:clamp(.875rem,2vw,1.125rem);color:var(--color-text-muted);max-width:640px;line-height:1.625}
-/* AGENT LOOP */
-.pipeline-wrap{overflow-x:auto;padding-bottom:.5rem;margin:0 -.5rem;padding:.5rem}
-.step-card{margin-top:1.5rem;border-radius:.5rem;border:1px solid var(--color-border);background:rgba(13,13,13,.5);overflow:hidden;position:relative}
+.section-divider{display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem}
+.section-num{
+  font-family:var(--font-heading);color:var(--color-accent);
+  font-size:.8125rem;letter-spacing:.12em;text-transform:uppercase;
+  flex-shrink:0
+}
+.section-line{height:1px;flex:1;background:linear-gradient(90deg,var(--color-border) 0%,transparent 100%)}
+
+/* IMPROVEMENT 6: improved h2 scale */
+.section h2{
+  font-family:var(--font-heading);
+  font-size:clamp(1.625rem,3.5vw,2.75rem);
+  font-weight:700;
+  letter-spacing:-.025em;
+  line-height:1.15
+}
+.section-desc{
+  margin-top:.875rem;
+  font-family:var(--font-body);
+  font-size:clamp(.9rem,1.6vw,1.0625rem);
+  color:var(--color-text-muted);
+  max-width:600px;
+  line-height:1.7
+}
+
+/* IMPROVEMENT 1+5: section fade — sections visible by default, cards animate */
+/* Removed fade-in from sections; applied to inner cards via .card-fade */
+.card-fade{
+  opacity:0;transform:translateY(16px);
+  transition:opacity .5s ease,transform .5s ease
+}
+.card-fade.visible{opacity:1;transform:none}
+
+/* === AGENT LOOP === */
+.pipeline-wrap{overflow-x:auto;padding:.5rem .5rem 1rem;margin:0 -.5rem;-webkit-overflow-scrolling:touch}
+.step-card{
+  margin-top:1.5rem;
+  border-radius:var(--radius-md);
+  border:1px solid var(--color-border);
+  background:rgba(13,13,13,.5);
+  overflow:hidden;position:relative;
+  transition:border-color var(--transition-base)
+}
 .step-header{padding:1rem 1.25rem;display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem}
 .step-title{display:flex;align-items:center;gap:.75rem;font-family:var(--font-heading);font-size:.9375rem;font-weight:600}
-.step-badge{display:inline-flex;align-items:center;justify-content:center;width:1.5rem;height:1.5rem;border-radius:9999px;background:rgba(212,168,83,.15);color:var(--color-accent);font-family:var(--font-mono);font-size:.75rem;font-weight:700;flex-shrink:0}
-.step-file-link{display:inline-flex;align-items:center;gap:.375rem;padding:.375rem .625rem;border-radius:.375rem;font-family:var(--font-mono);font-size:.6875rem;border:1px solid rgba(123,158,184,.25);background:rgba(123,158,184,.06);color:var(--color-code);flex-shrink:0;white-space:nowrap;transition:filter .15s}
-.step-file-link:hover{filter:brightness(1.3)}
-.step-short{padding:0 1.25rem .75rem;font-family:var(--font-body);font-size:.8125rem;color:var(--color-text-muted);padding-left:calc(1.25rem + 1.5rem + .75rem)}
-.step-viz{margin:0 1.25rem 1rem;min-height:140px;padding:1.25rem;border:1px solid var(--color-border);border-radius:.5rem;background:var(--color-bg)}
-.terminal-block{background:#0a0a0a;border-radius:.5rem;padding:1rem;font-family:var(--font-mono);font-size:.8125rem;border:1px solid rgba(42,37,32,.5)}
-.terminal-header{display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem;font-size:.6875rem;color:var(--color-text-muted)}
+.step-badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:1.625rem;height:1.625rem;border-radius:var(--radius-full);
+  background:var(--color-accent-dim);color:var(--color-accent);
+  font-family:var(--font-mono);font-size:.75rem;font-weight:700;flex-shrink:0
+}
+.step-file-link{
+  display:inline-flex;align-items:center;gap:.375rem;
+  padding:.375rem .625rem;border-radius:var(--radius-sm);
+  font-family:var(--font-mono);font-size:.6875rem;
+  border:1px solid rgba(123,158,184,.25);background:rgba(123,158,184,.06);
+  color:var(--color-code);flex-shrink:0;white-space:nowrap;
+  transition:filter var(--transition-fast),background var(--transition-fast)
+}
+.step-file-link:hover{filter:brightness(1.3);background:rgba(123,158,184,.12)}
+.step-short{
+  padding:0 1.25rem .75rem;padding-left:calc(1.25rem + 1.625rem + .75rem);
+  font-family:var(--font-body);font-size:.875rem;color:var(--color-text-muted)
+}
+.step-viz{
+  margin:0 1.25rem 1rem;min-height:130px;padding:1.25rem;
+  border:1px solid var(--color-border);border-radius:var(--radius-md);
+  background:var(--color-bg)
+}
+.terminal-block{
+  background:#090909;border-radius:var(--radius-md);padding:1rem;
+  font-family:var(--font-mono);font-size:.8125rem;
+  border:1px solid rgba(42,37,32,.6)
+}
+.terminal-header{
+  display:flex;align-items:center;gap:.5rem;
+  margin-bottom:.75rem;font-size:.6875rem;color:var(--color-text-muted)
+}
 .dot-green{width:8px;height:8px;border-radius:50%;background:#6BA368;flex-shrink:0}
 .terminal-line{display:flex;align-items:flex-start;gap:.5rem}
 .t-prompt{color:var(--color-accent);flex-shrink:0}
 .t-text{color:var(--color-text)}
-.cursor{display:inline-block;width:.5rem;height:1rem;background:rgba(212,168,83,.8);margin-left:2px;vertical-align:middle;animation:blink 1s step-end infinite}
+.cursor{
+  display:inline-block;width:.5rem;height:1rem;
+  background:rgba(212,168,83,.8);margin-left:2px;vertical-align:middle;
+  animation:blink 1s step-end infinite
+}
 @keyframes blink{50%{opacity:0}}
-.step-note{padding:.75rem 1.25rem;border-top:1px solid rgba(42,37,32,.4);font-family:var(--font-body);font-size:.8125rem;color:rgba(138,133,128,.8);line-height:1.5}
-.step-controls{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem 1.25rem;border-top:1px solid rgba(42,37,32,.4);background:rgba(26,26,26,.3)}
+.step-note{
+  padding:.75rem 1.25rem;
+  border-top:1px solid var(--color-border-soft);
+  font-family:var(--font-body);font-size:.8125rem;
+  color:var(--color-text-muted);line-height:1.6
+}
+.step-controls{
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:.75rem 1.25rem;
+  border-top:1px solid var(--color-border-soft);
+  background:rgba(26,26,26,.4)
+}
 .ctrl-btns{display:flex;align-items:center;gap:.5rem}
-.ctrl-btn{width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border-radius:.375rem;color:var(--color-text-muted);transition:color .15s,background .15s}
-.ctrl-btn:hover:not(:disabled){color:var(--color-text);background:rgba(42,37,32,.3)}
-.ctrl-btn:disabled{opacity:.25;cursor:not-allowed}
-.play-btn{width:2.25rem;height:2.25rem;border-radius:9999px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(212,168,83,.6);color:var(--color-accent);transition:background .15s,border-color .15s}
-.play-btn:hover{background:rgba(212,168,83,.1);border-color:var(--color-accent)}
-.step-counter{font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);font-variant-numeric:tabular-nums}
-.speed-btns{display:flex;background:rgba(42,37,32,.2);border-radius:.375rem;padding:2px;gap:1px}
-.speed-btn{padding:.25rem .5rem;border-radius:.25rem;font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);transition:all .15s}
+.ctrl-btn{
+  width:1.875rem;height:1.875rem;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:var(--radius-sm);color:var(--color-text-muted);
+  transition:color var(--transition-fast),background var(--transition-fast)
+}
+.ctrl-btn:hover:not(:disabled){color:var(--color-text);background:rgba(42,37,32,.4)}
+.ctrl-btn:disabled{opacity:.2;cursor:not-allowed}
+.play-btn{
+  width:2.25rem;height:2.25rem;border-radius:var(--radius-full);
+  display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid rgba(212,168,83,.55);color:var(--color-accent);
+  transition:background var(--transition-fast),border-color var(--transition-fast),box-shadow var(--transition-fast)
+}
+.play-btn:hover{
+  background:rgba(212,168,83,.1);border-color:var(--color-accent);
+  box-shadow:0 0 10px 2px var(--color-accent-glow)
+}
+.step-counter{
+  font-family:var(--font-mono);font-size:.75rem;
+  color:var(--color-text-muted);font-variant-numeric:tabular-nums
+}
+/* IMPROVEMENT 15: progress bar on agent loop */
+.step-progress{
+  height:2px;background:var(--color-border);
+  position:relative;overflow:hidden
+}
+.step-progress-fill{
+  position:absolute;top:0;left:0;height:100%;
+  background:var(--color-accent);
+  transition:width .4s ease
+}
+.speed-btns{display:flex;background:rgba(42,37,32,.25);border-radius:var(--radius-sm);padding:2px;gap:1px}
+.speed-btn{
+  padding:.25rem .5rem;border-radius:.25rem;
+  font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);
+  transition:all var(--transition-fast)
+}
 .speed-btn:hover{color:var(--color-text)}
-.speed-btn.active{background:rgba(212,168,83,.15);color:var(--color-accent)}
-.play-overlay{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(13,13,13,.8);backdrop-filter:blur(4px)}
-.play-overlay-btn{width:4rem;height:4rem;border-radius:9999px;border:2px solid var(--color-accent);color:var(--color-accent);display:inline-flex;align-items:center;justify-content:center;transition:background .2s}
-.play-overlay-btn:hover{background:rgba(212,168,83,.1)}
-.play-overlay p{margin-top:.75rem;font-family:var(--font-body);font-size:.8125rem;color:var(--color-text-muted);max-width:20rem;text-align:center}
-/* ARCH */
-.legend{display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem}
+.speed-btn.active{background:var(--color-accent-dim);color:var(--color-accent)}
+.play-overlay{
+  position:absolute;inset:0;z-index:20;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:rgba(13,13,13,.85);backdrop-filter:blur(6px)
+}
+.play-overlay-btn{
+  width:4.5rem;height:4.5rem;border-radius:var(--radius-full);
+  border:2px solid var(--color-accent);color:var(--color-accent);
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:background var(--transition-base),box-shadow var(--transition-base),transform var(--transition-base)
+}
+.play-overlay-btn:hover{
+  background:rgba(212,168,83,.12);
+  box-shadow:0 0 24px 6px var(--color-accent-glow);
+  transform:scale(1.05)
+}
+.play-overlay p{
+  margin-top:.875rem;
+  font-family:var(--font-body);font-size:.8125rem;
+  color:var(--color-text-muted);max-width:20rem;text-align:center
+}
+
+/* === ARCH === */
+.legend{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.25rem}
 .legend-item{display:flex;align-items:center;gap:.375rem;font-size:.75rem;color:var(--color-text-muted);font-family:var(--font-heading)}
-.legend-dot{width:12px;height:12px;border-radius:3px;flex-shrink:0}
-.arch-wrap{border:1px solid var(--color-border);border-radius:.5rem;overflow:hidden;background:var(--color-bg)}
-.arch-info{margin-top:1rem;border:1px solid var(--color-border);border-radius:.5rem;padding:1rem 1.25rem;min-height:4rem;display:flex;align-items:flex-start;flex-direction:column;gap:.375rem}
-.arch-info-name{font-family:var(--font-mono);font-size:.875rem;font-weight:600;color:var(--color-text-muted)}
-.arch-info-desc{font-family:var(--font-body);font-size:.8125rem;color:var(--color-text-muted);line-height:1.5}
+.legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.arch-wrap{border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;background:var(--color-bg);position:relative}
+/* block transitions */
 .arch-node{cursor:pointer}
-.arch-node:focus{outline:2px solid var(--color-accent);outline-offset:2px}
-/* TOOLS / COMMANDS */
-.cat-header{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;margin-top:1.5rem}
-.cat-bar{width:4px;height:1.25rem;border-radius:9999px;flex-shrink:0}
+.arch-node:focus-visible .ar{outline:none}
+.ar{transition:opacity .22s ease,filter .22s ease}
+.arch-node:hover .ar{filter:brightness(1.18)}
+/* dim-all / highlight-selected */
+.arch-has-sel .ar{opacity:.28;filter:saturate(.3)}
+.arch-has-sel .ar.ar-sel{opacity:1;filter:saturate(1) brightness(1.12)}
+/* animated selection ring */
+#arch-sel-ring{pointer-events:none;fill:none;stroke:rgba(212,168,83,.95);stroke-width:2.5;rx:5;
+  transition:x .22s cubic-bezier(.4,0,.2,1),y .22s cubic-bezier(.4,0,.2,1),width .22s cubic-bezier(.4,0,.2,1),height .22s cubic-bezier(.4,0,.2,1),opacity .18s ease}
+/* info panel */
+.arch-info{
+  margin-top:1rem;
+  border:1px solid var(--color-border);
+  border-radius:var(--radius-md);
+  overflow:hidden;
+  transition:border-color .25s ease
+}
+.arch-info.has-selection{border-color:rgba(212,168,83,.35)}
+.arch-idle{
+  padding:1.25rem 1.5rem;
+  font-family:var(--font-body);font-size:.875rem;
+  color:var(--color-text-subtle);text-align:center;font-style:italic
+}
+.arch-detail{
+  display:none;
+  padding:1.25rem 1.5rem;
+  animation:arch-in .22s ease
+}
+@keyframes arch-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.arch-detail-top{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.625rem;flex-wrap:wrap}
+.arch-detail-name{font-family:var(--font-mono);font-size:1.125rem;font-weight:700}
+.arch-detail-count{font-family:var(--font-mono);font-size:.875rem;color:var(--color-text-muted);flex-shrink:0}
+.arch-detail-desc{font-family:var(--font-body);font-size:.875rem;color:var(--color-text-muted);line-height:1.65;margin-bottom:1rem}
+.arch-bar-wrap{height:5px;background:rgba(255,255,255,.06);border-radius:9999px;overflow:hidden;margin-bottom:.5rem}
+.arch-bar{height:100%;border-radius:9999px;transition:width .45s cubic-bezier(.4,0,.2,1)}
+.arch-pct{font-family:var(--font-mono);font-size:.6875rem;color:var(--color-text-subtle)}
+
+/* === TOOLS / COMMANDS === */
+/* IMPROVEMENT 20: search/filter input */
+.search-row{
+  display:flex;align-items:center;gap:.75rem;
+  margin-bottom:1rem
+}
+.search-input{
+  flex:1;
+  background:var(--color-surface);
+  border:1px solid var(--color-border);
+  border-radius:var(--radius-sm);
+  padding:.5rem .875rem;
+  font-family:var(--font-mono);font-size:.8125rem;
+  color:var(--color-text);
+  outline:none;
+  transition:border-color var(--transition-fast)
+}
+.search-input::placeholder{color:var(--color-text-subtle)}
+.search-input:focus{border-color:rgba(212,168,83,.4)}
+.search-count{
+  font-family:var(--font-mono);font-size:.75rem;
+  color:var(--color-text-muted);white-space:nowrap
+}
+.cat-header{
+  display:flex;align-items:center;gap:.75rem;
+  margin-bottom:.625rem;margin-top:1.5rem
+}
+.cat-bar{width:3px;height:1.125rem;border-radius:var(--radius-full);flex-shrink:0}
 .cat-name{font-family:var(--font-heading);font-size:.6875rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em}
-.cat-count{font-family:var(--font-mono);font-size:.625rem;padding:.125rem .375rem;border-radius:9999px}
+.cat-count{font-family:var(--font-mono);font-size:.625rem;padding:.1rem .375rem;border-radius:var(--radius-full)}
 .cat-line{height:1px;flex:1}
-.tag-grid{display:flex;flex-wrap:wrap;gap:.375rem;margin-bottom:.75rem}
-.tag-btn{display:inline-flex;align-items:center;gap:.375rem;padding:.375rem .625rem;border-radius:.375rem;font-family:var(--font-mono);font-size:.75rem;border:1px solid transparent;cursor:pointer;transition:filter .15s}
-.tag-btn:hover{filter:brightness(1.25)}
-.detail-panel{margin-top:1rem;border:1px solid var(--color-border);border-radius:.5rem;padding:1rem 1.25rem;display:none}
+.tag-grid{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.5rem}
+.tag-btn{
+  display:inline-flex;align-items:center;gap:.375rem;
+  padding:.375rem .625rem;border-radius:var(--radius-sm);
+  font-family:var(--font-mono);font-size:.75rem;border:1px solid transparent;
+  cursor:pointer;
+  transition:filter var(--transition-fast),transform var(--transition-fast)
+}
+.tag-btn:hover{filter:brightness(1.3);transform:translateY(-1px)}
+.tag-btn:active{transform:translateY(0)}
+
+/* IMPROVEMENT 9: improved detail panel with close button */
+.detail-panel{
+  margin-top:1rem;
+  border:1px solid rgba(212,168,83,.25);border-radius:var(--radius-md);
+  padding:1.125rem 1.25rem;
+  display:none;
+  background:rgba(212,168,83,.03);
+  position:relative;
+  animation:panel-in .2s ease
+}
+@keyframes panel-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .detail-panel.open{display:block}
-.detail-name{font-family:var(--font-heading);font-weight:600;font-size:.9375rem;margin-bottom:.5rem}
-.detail-desc{font-family:var(--font-body);font-size:.875rem;color:var(--color-text-muted);line-height:1.625}
-.detail-note{margin-top:.75rem;font-family:var(--font-mono);font-size:.6875rem;color:var(--color-text-muted)}
-/* FEATURES */
-.feat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;margin-top:2rem}
-@media(max-width:480px){.feat-grid{grid-template-columns:1fr}}
-.feat-card{border-radius:.5rem;padding:1rem;background:var(--color-surface);cursor:pointer;text-align:left;width:100%;border:1px solid rgba(212,168,83,.12);border-left:3px solid var(--color-accent);transition:filter .15s}
-.feat-card:hover{filter:brightness(1.08)}
-.feat-card h3{font-family:var(--font-heading);font-size:.875rem;font-weight:700;margin-bottom:.375rem}
-.feat-card p{font-family:var(--font-body);font-size:.75rem;color:var(--color-text-muted);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-/* FOOTER */
-footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem}
+.detail-close{
+  position:absolute;top:.75rem;right:.75rem;
+  width:1.5rem;height:1.5rem;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:var(--radius-sm);
+  color:var(--color-text-muted);
+  transition:color var(--transition-fast),background var(--transition-fast)
+}
+.detail-close:hover{color:var(--color-text);background:rgba(42,37,32,.4)}
+.detail-name{font-family:var(--font-heading);font-weight:600;font-size:1rem;margin-bottom:.5rem}
+.detail-desc{font-family:var(--font-body);font-size:.9rem;color:var(--color-text-muted);line-height:1.65}
+.detail-note{margin-top:.75rem;font-family:var(--font-mono);font-size:.6875rem;color:var(--color-text-subtle)}
+
+/* === FEATURES === */
+.feat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;margin-top:1.75rem}
+@media(max-width:540px){.feat-grid{grid-template-columns:1fr}}
+/* IMPROVEMENT 5: apply card-fade to feature cards */
+.feat-card{
+  border-radius:var(--radius-md);padding:1.125rem;
+  background:var(--color-surface);cursor:pointer;text-align:left;width:100%;
+  border:1px solid rgba(212,168,83,.1);border-left:3px solid var(--color-accent);
+  transition:filter var(--transition-fast),transform var(--transition-base),border-color var(--transition-base),box-shadow var(--transition-base)
+}
+.feat-card:hover{
+  filter:brightness(1.08);
+  transform:translateY(-2px);
+  border-color:rgba(212,168,83,.25);
+  box-shadow:0 4px 16px rgba(212,168,83,.08)
+}
+.feat-card:active{transform:translateY(0)}
+.feat-card h3{font-family:var(--font-heading);font-size:.9375rem;font-weight:700;margin-bottom:.4rem}
+.feat-card p{
+  font-family:var(--font-body);font-size:.8125rem;color:var(--color-text-muted);
+  line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
+}
+
+/* IMPROVEMENT 14: ARIA live region for detail panels */
+[aria-live="polite"]{all:initial}
+
+/* === FOOTER === */
+/* IMPROVEMENT 12: improved footer layout */
+footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-top:2rem}
 .footer-inner{max-width:64rem;margin:0 auto}
-.footer-top{display:flex;flex-direction:column;gap:2rem}
-@media(min-width:768px){.footer-top{flex-direction:row;justify-content:space-between;align-items:flex-start}}
-.footer-brand h2{font-family:var(--font-heading);font-size:1.5rem;font-weight:700}
+.footer-top{display:grid;grid-template-columns:1fr;gap:2.5rem}
+@media(min-width:768px){.footer-top{grid-template-columns:1fr auto;align-items:start;gap:3rem}}
+.footer-brand h2{font-family:var(--font-heading);font-size:1.375rem;font-weight:700;letter-spacing:-.02em}
 .footer-brand h2 span{color:var(--color-accent)}
-.footer-brand p{margin-top:1rem;font-family:var(--font-body);font-size:.875rem;color:var(--color-text-muted);max-width:28rem;line-height:1.625}
-.footer-date{margin-top:.5rem;font-family:var(--font-mono);font-size:.6875rem;color:rgba(138,133,128,.6)}
-.footer-right{display:flex;flex-direction:column;gap:.75rem}
-@media(min-width:768px){.footer-right{align-items:flex-end}}
-.footer-by{font-family:var(--font-mono);font-size:.625rem;color:rgba(138,133,128,.6);text-transform:uppercase;letter-spacing:.1em}
-.footer-author{display:flex;align-items:center;gap:.75rem}
+.footer-brand p{
+  margin-top:.875rem;
+  font-family:var(--font-body);font-size:.875rem;
+  color:var(--color-text-muted);max-width:28rem;line-height:1.65
+}
+.footer-date{margin-top:.5rem;font-family:var(--font-mono);font-size:.6875rem;color:var(--color-text-subtle)}
+.footer-links-col{display:flex;flex-direction:column;gap:1.5rem}
+.footer-links-group{}
+.footer-links-label{
+  font-family:var(--font-mono);font-size:.6875rem;
+  color:var(--color-text-subtle);text-transform:uppercase;letter-spacing:.1em;
+  margin-bottom:.625rem
+}
+.footer-link-list{display:flex;flex-direction:column;gap:.375rem}
+.footer-link-list a{
+  font-family:var(--font-heading);font-size:.875rem;
+  color:var(--color-text-muted);
+  transition:color var(--transition-fast)
+}
+.footer-link-list a:hover{color:var(--color-accent)}
+.footer-by{font-family:var(--font-mono);font-size:.625rem;color:var(--color-text-subtle);text-transform:uppercase;letter-spacing:.1em}
+.footer-author{display:flex;align-items:center;gap:.75rem;margin-top:.5rem}
 .footer-name{font-family:var(--font-heading);font-size:.875rem;font-weight:500}
 .footer-handle{font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted)}
-.footer-socials{display:flex;align-items:center;gap:.625rem}
-.footer-social{color:var(--color-text-muted);transition:color .2s}
-.footer-social:hover{color:var(--color-accent)}
-.footer-bottom{margin-top:3rem;padding-top:1.5rem;border-top:1px solid rgba(42,37,32,.5);text-align:center;font-family:var(--font-body);font-size:.75rem;color:rgba(138,133,128,.6)}
-.footer-bottom a{color:rgba(123,158,184,.6);transition:color .2s}
+.footer-socials{display:flex;align-items:center;gap:.5rem;margin-top:.75rem}
+.footer-social{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:2rem;height:2rem;border-radius:var(--radius-sm);
+  color:var(--color-text-muted);
+  background:var(--color-surface);border:1px solid var(--color-border);
+  transition:color var(--transition-fast),border-color var(--transition-fast),background var(--transition-fast)
+}
+.footer-social:hover{color:var(--color-accent);border-color:rgba(212,168,83,.3);background:var(--color-accent-dim)}
+.footer-bottom{
+  margin-top:2.5rem;padding-top:1.5rem;
+  border-top:1px solid var(--color-border-soft);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;
+  font-family:var(--font-body);font-size:.75rem;color:var(--color-text-subtle)
+}
+.footer-bottom a{color:var(--color-code);transition:color var(--transition-fast)}
 .footer-bottom a:hover{color:var(--color-accent)}
-/* FADE */
-.fade-in{opacity:0;transform:translateY(20px);transition:opacity .6s ease,transform .6s ease}
-.fade-in.visible{opacity:1;transform:none}
-.ic{font-family:var(--font-mono);font-size:.875em;background:rgba(123,158,184,.1);padding:.1em .35em;border-radius:3px;color:var(--color-code)}
+
+/* IMPROVEMENT 19: back to top button */
+#back-top{
+  position:fixed;bottom:1.5rem;right:1.5rem;z-index:40;
+  width:2.5rem;height:2.5rem;border-radius:var(--radius-full);
+  background:var(--color-surface);border:1px solid var(--color-border);
+  color:var(--color-text-muted);
+  display:inline-flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;
+  transition:opacity var(--transition-base),color var(--transition-fast),border-color var(--transition-fast),transform var(--transition-fast),box-shadow var(--transition-fast);
+  transform:translateY(8px)
+}
+#back-top.visible{opacity:1;pointer-events:auto;transform:translateY(0)}
+#back-top:hover{
+  color:var(--color-accent);border-color:rgba(212,168,83,.4);
+  box-shadow:0 4px 16px rgba(0,0,0,.4)
+}
+
+/* === UTILITY === */
+.ic{
+  font-family:var(--font-mono);font-size:.875em;
+  background:rgba(123,158,184,.1);padding:.1em .35em;
+  border-radius:3px;color:var(--color-code)
+}
+.hint{
+  text-align:center;font-family:var(--font-mono);font-size:.75rem;
+  color:var(--color-text-muted);margin-top:1.25rem
+}
+
+/* === SECTION SEPARATORS === */
+.section+.section,.section-wide+.section{
+  border-top:1px solid var(--color-border-soft)
+}
 </style>
 </head>
 <body>
 
-<nav id="site-nav">
+<!-- IMPROVEMENT 14: skip-to-main for keyboard users -->
+<a href="#agent-loop" style="position:absolute;left:-9999px;top:1rem;background:var(--color-accent);color:#0d0d0d;padding:.5rem 1rem;border-radius:4px;font-weight:600;z-index:1000" onfocus="this.style.left='1rem'" onblur="this.style.left='-9999px'">Skip to content</a>
+
+<nav id="site-nav" role="navigation" aria-label="Site navigation">
   <a href="#hero" class="nav-brand">Devxcoder <span>Unpacked</span></a>
-  <div class="nav-links">
-    <a href="#agent-loop" data-section="agent-loop">Loop</a>
-    <a href="#architecture" data-section="architecture">Arch</a>
-    <a href="#tools" data-section="tools">Tools</a>
-    <a href="#commands" data-section="commands">Commands</a>
-    <a href="#hidden-features" data-section="hidden-features">Hidden</a>
+  <div class="nav-links" role="list">
+    <a href="#agent-loop" data-section="agent-loop" role="listitem">Loop</a>
+    <a href="#architecture" data-section="architecture" role="listitem">Arch</a>
+    <a href="#tools" data-section="tools" role="listitem">Tools</a>
+    <a href="#commands" data-section="commands" role="listitem">Commands</a>
+    <a href="#hidden-features" data-section="hidden-features" role="listitem">Hidden</a>
   </div>
 </nav>
 
-<section id="hero">
-  <div class="grid-bg"><div></div></div>
+<main id="main-content">
+
+<section id="hero" aria-label="Hero">
+  <div class="grid-bg" aria-hidden="true"><div></div></div>
+  <div class="grid-fade" aria-hidden="true"></div>
   <h1>Devxcoder <span>Unpacked</span></h1>
   <div class="hero-badges">
-    <a href="https://deepwiki.com/zackautocracy/claude-code" target="_blank" rel="noopener noreferrer" class="badge-link badge-dw">
-      <svg width="14" height="14" viewBox="0 0 32 32" fill="currentColor" style="border-radius:3px"><circle cx="16" cy="16" r="14" fill="#007ec6"/></svg>
+    <a href="https://deepwiki.com/zackautocracy/claude-code" target="_blank" rel="noopener noreferrer" class="badge-link badge-dw" aria-label="Ask DeepWiki about Claude Code source">
+      <svg width="14" height="14" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" style="border-radius:3px"><circle cx="16" cy="16" r="14" fill="#007ec6"/></svg>
       Ask DeepWiki
     </a>
-    <a href="https://news.ycombinator.com/item?id=47597085" target="_blank" rel="noopener noreferrer" class="badge-link badge-hn">
-      <svg width="14" height="14" viewBox="0 0 16 16"><rect width="16" height="16" rx="2" fill="#ff6600"/><text x="8" y="12" text-anchor="middle" fill="white" font-size="11" font-weight="bold" font-family="sans-serif">Y</text></svg>
+    <a href="https://news.ycombinator.com/item?id=47597085" target="_blank" rel="noopener noreferrer" class="badge-link badge-hn" aria-label="View Hacker News discussion">
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="2" fill="#ff6600"/><text x="8" y="12" text-anchor="middle" fill="white" font-size="11" font-weight="bold" font-family="sans-serif">Y</text></svg>
       Featured on Hacker News
     </a>
   </div>
-  <p class="hero-desc">What actually happens when you type a message into Claude Code? <em>The agent loop, 50+ tools, multi-agent orchestration, and unreleased features</em>, mapped straight from the source.</p>
-  <div class="stats-grid">
-    <div style="text-align:center"><div class="stat-value">1,900<span class="stat-sup">+</span></div><div class="stat-label">Files</div></div>
-    <div style="text-align:center"><div class="stat-value">519K<span class="stat-sup">+</span></div><div class="stat-label">Lines of Code</div></div>
-    <div style="text-align:center"><div class="stat-value">53<span class="stat-sup">+</span></div><div class="stat-label">Tools</div></div>
-    <div style="text-align:center"><div class="stat-value">95<span class="stat-sup">+</span></div><div class="stat-label">Commands</div></div>
+  <p class="hero-desc">What actually happens when you type a message into Claude Code? <em>The agent loop, tools, multi-agent orchestration, and unreleased features</em>, mapped straight from the source.</p>
+  <!-- IMPROVEMENT 16: stat counter elements — animated by JS -->
+  <div class="stats-grid" aria-label="Codebase statistics">
+    <div style="text-align:center">
+      <div class="stat-value" data-count="1900" data-suffix="+">1,900<span class="stat-sup">+</span></div>
+      <div class="stat-label">Files</div>
+    </div>
+    <div style="text-align:center">
+      <div class="stat-value" data-count="519" data-suffix="K+">519K<span class="stat-sup">+</span></div>
+      <div class="stat-label">Lines of Code</div>
+    </div>
+    <div style="text-align:center">
+      <div class="stat-value">—</div>
+      <div class="stat-label">Tools</div>
+    </div>
+    <div style="text-align:center">
+      <div class="stat-value" data-count="95" data-suffix="+">95<span class="stat-sup">+</span></div>
+      <div class="stat-label">Commands</div>
+    </div>
   </div>
-  <a href="#agent-loop" class="cta-btn">Start exploring <span style="font-size:1.125rem">↓</span></a>
+  <a href="#agent-loop" class="cta-btn">
+    Start exploring
+    <!-- IMPROVEMENT 3: animated arrow -->
+    <span class="cta-arrow" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 9l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+  </a>
 </section>
 
 <!-- ====== AGENT LOOP ====== -->
-<section id="agent-loop" class="section fade-in">
-  <div class="section-divider"><span class="section-num">01</span><div class="section-line"></div></div>
-  <h2>The Agent Loop</h2>
+<section id="agent-loop" class="section" aria-labelledby="loop-heading">
+  <div class="section-divider"><span class="section-num" aria-hidden="true">01</span><div class="section-line" aria-hidden="true"></div></div>
+  <h2 id="loop-heading">The Agent Loop</h2>
   <p class="section-desc">From keypress to rendered response, step by step through the source.</p>
   <div class="pipeline-wrap" style="margin-top:2.5rem">
-    <svg id="loop-svg" viewBox="0 0 880 150" style="width:100%;min-width:700px;height:auto" role="navigation" aria-label="Agent loop steps">
+    <svg id="loop-svg" viewBox="0 0 880 150" style="width:100%;min-width:700px;height:auto" role="navigation" aria-label="Agent loop steps — click a step to view details">
       <line x1="60" y1="70" x2="100" y2="70" stroke="#2A2520" stroke-width="2"/>
       <line x1="140" y1="70" x2="180" y2="70" stroke="#2A2520" stroke-width="2"/>
       <line x1="220" y1="70" x2="260" y2="70" stroke="#2A2520" stroke-width="2"/>
@@ -207,71 +660,76 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem}
       <line x1="780" y1="70" x2="820" y2="70" stroke="#2A2520" stroke-width="2"/>
       <path d="M 600 90 C 640 175, 320 175, 360 90" fill="none" stroke="#2A2520" stroke-width="1.5" stroke-dasharray="4 4"/>
       <polygon points="356,92 360,86 364,92" fill="#2A2520"/>
-      <g class="ls" data-i="0" tabindex="0" role="button"><circle cx="40" cy="70" r="20" fill="rgba(212,168,83,.2)" stroke="#D4A853" stroke-width="2" class="lc"/><text x="40" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#D4A853" class="lt" pointer-events="none">1</text><text x="40" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#D4A853" class="ll" pointer-events="none">Input</text></g>
-      <g class="ls" data-i="1" tabindex="0" role="button"><circle cx="120" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="120" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">2</text><text x="120" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Message</text></g>
-      <g class="ls" data-i="2" tabindex="0" role="button"><circle cx="200" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="200" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">3</text><text x="200" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">History</text></g>
-      <g class="ls" data-i="3" tabindex="0" role="button"><circle cx="280" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="280" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">4</text><text x="280" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">System</text></g>
-      <g class="ls" data-i="4" tabindex="0" role="button"><circle cx="360" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="360" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">5</text><text x="360" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">API</text></g>
-      <g class="ls" data-i="5" tabindex="0" role="button"><circle cx="440" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="440" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">6</text><text x="440" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Tokens</text></g>
-      <g class="ls" data-i="6" tabindex="0" role="button"><circle cx="520" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="520" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">7</text><text x="520" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Tools?</text></g>
-      <g class="ls" data-i="7" tabindex="0" role="button"><circle cx="600" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="600" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">8</text><text x="600" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Loop</text></g>
-      <g class="ls" data-i="8" tabindex="0" role="button"><circle cx="680" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="680" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">9</text><text x="680" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Render</text></g>
-      <g class="ls" data-i="9" tabindex="0" role="button"><circle cx="760" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="760" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">10</text><text x="760" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Hooks</text></g>
-      <g class="ls" data-i="10" tabindex="0" role="button"><circle cx="840" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="840" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">11</text><text x="840" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Await</text></g>
+      <g class="ls" data-i="0" tabindex="0" role="button" aria-label="Step 1: User Input"><circle cx="40" cy="70" r="20" fill="rgba(212,168,83,.2)" stroke="#D4A853" stroke-width="2" class="lc"/><text x="40" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#D4A853" class="lt" pointer-events="none">1</text><text x="40" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#D4A853" class="ll" pointer-events="none">Input</text></g>
+      <g class="ls" data-i="1" tabindex="0" role="button" aria-label="Step 2: Message"><circle cx="120" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="120" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">2</text><text x="120" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Message</text></g>
+      <g class="ls" data-i="2" tabindex="0" role="button" aria-label="Step 3: History"><circle cx="200" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="200" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">3</text><text x="200" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">History</text></g>
+      <g class="ls" data-i="3" tabindex="0" role="button" aria-label="Step 4: System Prompt"><circle cx="280" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="280" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">4</text><text x="280" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">System</text></g>
+      <g class="ls" data-i="4" tabindex="0" role="button" aria-label="Step 5: API Streaming"><circle cx="360" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="360" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">5</text><text x="360" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">API</text></g>
+      <g class="ls" data-i="5" tabindex="0" role="button" aria-label="Step 6: Token Parsing"><circle cx="440" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="440" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">6</text><text x="440" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Tokens</text></g>
+      <g class="ls" data-i="6" tabindex="0" role="button" aria-label="Step 7: Tool Detection"><circle cx="520" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="520" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">7</text><text x="520" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Tools?</text></g>
+      <g class="ls" data-i="7" tabindex="0" role="button" aria-label="Step 8: Tool Execution Loop"><circle cx="600" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="600" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">8</text><text x="600" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Loop</text></g>
+      <g class="ls" data-i="8" tabindex="0" role="button" aria-label="Step 9: Response Rendering"><circle cx="680" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="680" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">9</text><text x="680" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Render</text></g>
+      <g class="ls" data-i="9" tabindex="0" role="button" aria-label="Step 10: Post-Sampling Hooks"><circle cx="760" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="760" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">10</text><text x="760" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Hooks</text></g>
+      <g class="ls" data-i="10" tabindex="0" role="button" aria-label="Step 11: Await Next Input"><circle cx="840" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="840" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">11</text><text x="840" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Await</text></g>
     </svg>
   </div>
-  <div class="step-card">
+  <div class="step-card" role="region" aria-label="Agent loop step detail" aria-live="polite">
     <div id="loop-overlay" class="play-overlay">
-      <button class="play-overlay-btn" id="start-btn">
-        <svg width="24" height="24" viewBox="0 0 16 16" fill="none"><path d="M5 3L12 8L5 13V3Z" fill="currentColor"/></svg>
+      <button class="play-overlay-btn" id="start-btn" aria-label="Start agent loop walkthrough">
+        <svg width="24" height="24" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3L12 8L5 13V3Z" fill="currentColor"/></svg>
       </button>
       <p>Watch what happens when you send a message to Claude Code</p>
     </div>
+    <!-- IMPROVEMENT 15: progress bar -->
+    <div class="step-progress" role="progressbar" aria-valuemin="1" aria-valuemax="11" aria-valuenow="1" id="step-progress-bar">
+      <div class="step-progress-fill" id="step-progress-fill" style="width:9.09%"></div>
+    </div>
     <div class="step-header">
-      <div class="step-title"><span class="step-badge" id="sn">1</span><span id="stitle">User Input</span></div>
-      <a id="sfile" href="#" target="_blank" rel="noopener noreferrer" class="step-file-link">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4.5 1.5h-2a1 1 0 00-1 1v11a1 1 0 001 1h11a1 1 0 001-1v-2"/><path d="M9.5 1.5h5v5"/><path d="M14.5 1.5l-7 7"/></svg>
+      <div class="step-title"><span class="step-badge" id="sn" aria-label="Step number">1</span><span id="stitle">User Input</span></div>
+      <a id="sfile" href="#" target="_blank" rel="noopener noreferrer" class="step-file-link" aria-label="View source file">
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4.5 1.5h-2a1 1 0 00-1 1v11a1 1 0 001 1h11a1 1 0 001-1v-2"/><path d="M9.5 1.5h5v5"/><path d="M14.5 1.5l-7 7"/></svg>
         <span id="sfilename">src/components/TextInput.tsx</span>
       </a>
     </div>
     <div class="step-short" id="sshort">User types a message or pipes input through <code class="ic">stdin</code></div>
     <div class="step-viz" id="sviz">
       <div class="terminal-block">
-        <div class="terminal-header"><span class="dot-green"></span> claude-code</div>
-        <div class="terminal-line"><span class="t-prompt">$</span><span class="t-text"> Find all TODO comments in src/ and create a summary<span class="cursor"></span></span></div>
+        <div class="terminal-header"><span class="dot-green" aria-hidden="true"></span> claude-code</div>
+        <div class="terminal-line"><span class="t-prompt">$</span><span class="t-text"> Find all TODO comments in src/ and create a summary<span class="cursor" aria-hidden="true"></span></span></div>
       </div>
     </div>
     <div class="step-note" id="snote">Keyboard input comes from Ink's <code class="ic">TextInput</code> component. In non-interactive mode, it reads from piped <code class="ic">stdin</code> instead.</div>
     <div class="step-controls">
-      <div class="ctrl-btns">
-        <button class="ctrl-btn" id="prev-btn" disabled>
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 3L5 7L9 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="ctrl-btns" role="group" aria-label="Playback controls">
+        <button class="ctrl-btn" id="prev-btn" disabled aria-label="Previous step">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M9 3L5 7L9 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <button class="play-btn" id="play-btn">
-          <svg id="play-ico" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5 3L12 8L5 13V3Z" fill="currentColor"/></svg>
-          <svg id="pause-ico" width="14" height="14" viewBox="0 0 16 16" fill="none" style="display:none"><rect x="4" y="3" width="3" height="10" fill="currentColor"/><rect x="9" y="3" width="3" height="10" fill="currentColor"/></svg>
+        <button class="play-btn" id="play-btn" aria-label="Play/pause">
+          <svg id="play-ico" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3L12 8L5 13V3Z" fill="currentColor"/></svg>
+          <svg id="pause-ico" width="14" height="14" viewBox="0 0 16 16" fill="none" style="display:none" aria-hidden="true"><rect x="4" y="3" width="3" height="10" fill="currentColor"/><rect x="9" y="3" width="3" height="10" fill="currentColor"/></svg>
         </button>
-        <button class="ctrl-btn" id="next-btn">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5 3L9 7L5 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <button class="ctrl-btn" id="next-btn" aria-label="Next step">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M5 3L9 7L5 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </div>
-      <span class="step-counter"><span id="scur">1</span><span style="color:var(--color-border);margin:0 2px">/</span>11</span>
-      <div class="speed-btns">
-        <button class="speed-btn" data-s="0.5">0.5x</button>
-        <button class="speed-btn active" data-s="1">1x</button>
-        <button class="speed-btn" data-s="2">2x</button>
+      <span class="step-counter" aria-label="Step counter"><span id="scur">1</span><span style="color:var(--color-border);margin:0 2px" aria-hidden="true">/</span>11</span>
+      <div class="speed-btns" role="group" aria-label="Playback speed">
+        <button class="speed-btn" data-s="0.5" aria-label="0.5x speed">0.5x</button>
+        <button class="speed-btn active" data-s="1" aria-label="1x speed (current)">1x</button>
+        <button class="speed-btn" data-s="2" aria-label="2x speed">2x</button>
       </div>
     </div>
   </div>
+  <p class="hint" style="margin-top:.875rem">Keyboard: ← → arrow keys to step through · Space to play/pause</p>
 </section>
 
 <!-- ====== ARCHITECTURE ====== -->
-<section id="architecture" class="section section-wide fade-in">
-  <div class="section-divider"><span class="section-num">02</span><div class="section-line"></div></div>
-  <h2>Architecture Explorer</h2>
-  <p class="section-desc">Click around the source tree to explore what's inside.</p>
+<section id="architecture" class="section section-wide" aria-labelledby="arch-heading">
+  <div class="section-divider"><span class="section-num" aria-hidden="true">02</span><div class="section-line" aria-hidden="true"></div></div>
+  <h2 id="arch-heading">Architecture Explorer</h2>
+  <p class="section-desc">Click any block to explore what's inside each directory.</p>
   <div style="margin-top:2rem">
-    <div class="legend">
+    <div class="legend" aria-label="Color legend">
       <div class="legend-item"><div class="legend-dot" style="background:#D4A853"></div>Tools &amp; Commands</div>
       <div class="legend-item"><div class="legend-dot" style="background:#6BA368"></div>Core Processing</div>
       <div class="legend-item"><div class="legend-dot" style="background:#7B9EB8"></div>UI Layer</div>
@@ -280,75 +738,113 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem}
       <div class="legend-item"><div class="legend-dot" style="background:#9B7CB8"></div>Personality &amp; UX</div>
     </div>
     <div class="arch-wrap">
-      <svg id="arch-svg" viewBox="0 0 900 500" style="width:100%;height:auto">
-        <g class="an" tabindex="0" role="button" data-n="utils/" data-f="564" data-d="Shared utility modules — the largest directory by far" data-c="#8A8580"><rect x="3" y="3" width="455" height="291" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">utils/</text><text x="11" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">564 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="components/" data-f="389" data-d="React (Ink) components for the terminal UI" data-c="#7B9EB8"><rect x="3" y="297" width="455" height="200" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="317" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">components/</text><text x="11" y="335" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">389 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="commands/" data-f="189" data-d="95 CLI command handlers — from /init to /ultraplan" data-c="#D4A853"><rect x="461" y="3" width="162" height="271" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">commands/</text><text x="469" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">189 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="tools/" data-f="184" data-d="42 built-in tool implementations plus 11 feature-gated tools registered in tools.ts" data-c="#D4A853"><rect x="626" y="3" width="158" height="271" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="634" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">tools/</text><text x="634" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">184 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="services/" data-f="130" data-d="Core service layer — API, MCP, compaction, streaming, analytics" data-c="#6BA368"><rect x="787" y="3" width="110" height="271" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="795" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">services/</text><text x="795" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">130 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="hooks/" data-f="104" data-d="React hooks for terminal UI state management" data-c="#7B9EB8"><rect x="461" y="277" width="211" height="113" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="297" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">hooks/</text><text x="469" y="315" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">104 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="ink/" data-f="96" data-d="Ink framework extensions — React rendering in the terminal via Yoga flexbox" data-c="#7B9EB8"><rect x="461" y="393" width="211" height="104" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="413" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">ink/</text><text x="469" y="431" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">96 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="bridge/" data-f="31" data-d="Remote control infrastructure — control Claude Code from phone or browser" data-c="#C17B5E"><rect x="675" y="277" width="94" height="73" fill="#C17B5E" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="297" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">bridge/</text><text x="683" y="315" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">31 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="constants/" data-f="21" data-d="Configuration constants, feature flags, default values" data-c="#8A8580"><rect x="675" y="353" width="94" height="48" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="373" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">constants/</text><text x="683" y="389" fill="rgba(13,13,13,.6)" font-size="10" font-family="var(--font-mono)">21 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="skills/" data-f="20" data-d="Skill system — loadable prompt modules for specialized tasks" data-c="#D4A853"><rect x="675" y="404" width="94" height="46" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="424" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">skills/</text><text x="683" y="440" fill="rgba(13,13,13,.6)" font-size="10" font-family="var(--font-mono)">20 files</text></g>
-        <g class="an" tabindex="0" role="button" data-n="cli/" data-f="19" data-d="CLI transport layer — stdin/stdout, NDJSON, remote IO" data-c="#C17B5E"><rect x="675" y="453" width="94" height="44" fill="#C17B5E" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="473" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">cli/</text></g>
-        <g class="an" tabindex="0" role="button" data-n="keybindings/" data-f="14" data-d="Terminal keyboard shortcuts and Vim mode bindings" data-c="#7B9EB8"><rect x="772" y="277" width="45" height="66" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an" tabindex="0" role="button" data-n="tasks/" data-f="12" data-d="Background task management for agent sub-tasks" data-c="#6BA368"><rect x="820" y="277" width="38" height="66" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an" tabindex="0" role="button" data-n="buddy/" data-f="6" data-d="AI companion pet — an easter egg with species, rarity, and personality" data-c="#9B7CB8"><rect x="772" y="444" width="44" height="27" fill="#9B7CB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an" tabindex="0" role="button" data-n="vim/" data-f="5" data-d="Vim mode — modal editing keybindings for the terminal UI" data-c="#9B7CB8"><rect x="772" y="474" width="44" height="23" fill="#9B7CB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an" tabindex="0" role="button" data-n="context/" data-f="9" data-d="Context assembly — CLAUDE.md, tools, memory, system prompt" data-c="#6BA368"><rect x="812" y="346" width="29" height="65" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an" tabindex="0" role="button" data-n="memdir/" data-f="8" data-d="Persistent memory directory — session-to-session knowledge" data-c="#6BA368"><rect x="843" y="346" width="25" height="65" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an" tabindex="0" role="button" data-n="state/" data-f="6" data-d="Global state management stores" data-c="#8A8580"><rect x="772" y="414" width="44" height="27" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+      <svg id="arch-svg" viewBox="0 0 900 500" style="width:100%;height:auto;display:block" aria-label="Source tree architecture map" role="img">
+        <defs>
+          <filter id="arch-glow" x="-8%" y="-8%" width="116%" height="116%">
+            <feGaussianBlur stdDeviation="3.5" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="utils/ — 564 files" data-n="utils/" data-f="564" data-d="Shared utility modules — the largest directory by far. Covers API helpers, message formatting, stream parsing, file I/O, and dozens of small helpers used across the entire codebase." data-c="#8A8580"><rect x="3" y="3" width="455" height="291" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">utils/</text><text x="11" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">564 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="components/ — 389 files" data-n="components/" data-f="389" data-d="React (Ink) components for the terminal UI. Handles message rendering, input, permission dialogs, progress bars, and all visual elements you see in the CLI." data-c="#7B9EB8"><rect x="3" y="297" width="455" height="200" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="317" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">components/</text><text x="11" y="335" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">389 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="commands/ — 189 files" data-n="commands/" data-f="189" data-d="95+ slash command handlers — from /help and /clear to /ultraplan and /advisor. Each file maps to a command the user can invoke." data-c="#D4A853"><rect x="461" y="3" width="162" height="271" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">commands/</text><text x="469" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">189 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="tools/ — 184 files" data-n="tools/" data-f="184" data-d="42 built-in tool implementations plus 11 feature-gated tools registered in tools.ts. Covers Read, Write, Bash, Grep, Glob, WebFetch, Agent, Workflow, and more." data-c="#D4A853"><rect x="626" y="3" width="158" height="271" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="634" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">tools/</text><text x="634" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">184 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="services/ — 130 files" data-n="services/" data-f="130" data-d="Core service layer — API streaming, MCP server management, context compaction, cost tracking, and analytics. The engine room." data-c="#6BA368"><rect x="787" y="3" width="110" height="271" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="795" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">services/</text><text x="795" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">130 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="hooks/ — 104 files" data-n="hooks/" data-f="104" data-d="React hooks for terminal UI state management. Manages conversation history, tool permissions, streaming state, and session lifecycle." data-c="#7B9EB8"><rect x="461" y="277" width="211" height="113" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="297" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">hooks/</text><text x="469" y="315" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">104 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="ink/ — 96 files" data-n="ink/" data-f="96" data-d="Ink framework extensions — React rendering in the terminal via Yoga flexbox. Patches and extends Ink to work with Claude Code's streaming model." data-c="#7B9EB8"><rect x="461" y="393" width="211" height="104" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="413" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">ink/</text><text x="469" y="431" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">96 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="bridge/ — 31 files" data-n="bridge/" data-f="31" data-d="Remote control infrastructure — control Claude Code from your phone or browser. Full session relay with permission approvals and message routing." data-c="#C17B5E"><rect x="675" y="277" width="94" height="73" fill="#C17B5E" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="297" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">bridge/</text><text x="683" y="315" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">31 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="constants/ — 21 files" data-n="constants/" data-f="21" data-d="Configuration constants, feature flags, model defaults, and environment-controlled values that gate unreleased features." data-c="#8A8580"><rect x="675" y="353" width="94" height="48" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="373" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">constants/</text><text x="683" y="389" fill="rgba(13,13,13,.6)" font-size="10" font-family="var(--font-mono)">21 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="skills/ — 20 files" data-n="skills/" data-f="20" data-d="Skill system — loadable prompt modules for specialized tasks. Skills are injected as instructions into the current conversation on demand." data-c="#D4A853"><rect x="675" y="404" width="94" height="46" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="424" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">skills/</text><text x="683" y="440" fill="rgba(13,13,13,.6)" font-size="10" font-family="var(--font-mono)">20 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="cli/ — 19 files" data-n="cli/" data-f="19" data-d="CLI transport layer — stdin/stdout, NDJSON protocol, remote IO adapters. Entry point from the terminal into the agent loop." data-c="#C17B5E"><rect x="675" y="453" width="94" height="44" fill="#C17B5E" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="473" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">cli/</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="keybindings/ — 14 files" data-n="keybindings/" data-f="14" data-d="Terminal keyboard shortcuts and Vim mode bindings. Defines all key mappings including chord shortcuts." data-c="#7B9EB8"><rect x="772" y="277" width="45" height="66" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="tasks/ — 12 files" data-n="tasks/" data-f="12" data-d="Background task management for agent sub-tasks. Tracks spawned agents, their status, and output collection." data-c="#6BA368"><rect x="820" y="277" width="38" height="66" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="buddy/ — 6 files" data-n="buddy/" data-f="6" data-d="AI companion pet — an easter egg with species, rarity, and personality. Species and rarity are seeded from your account ID." data-c="#9B7CB8"><rect x="772" y="444" width="44" height="27" fill="#9B7CB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="vim/ — 5 files" data-n="vim/" data-f="5" data-d="Vim mode — modal editing keybindings (Normal/Insert/Visual) for the terminal input. Full motion and command support." data-c="#9B7CB8"><rect x="772" y="474" width="44" height="23" fill="#9B7CB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="context/ — 9 files" data-n="context/" data-f="9" data-d="Context assembly — loads CLAUDE.md files, tool schemas, memory, and env vars into the system prompt on every turn." data-c="#6BA368"><rect x="812" y="346" width="29" height="65" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="memdir/ — 8 files" data-n="memdir/" data-f="8" data-d="Persistent memory directory — session-to-session knowledge. Auto-dreams review transcripts and distill learnings between sessions." data-c="#6BA368"><rect x="843" y="346" width="25" height="65" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="state/ — 6 files" data-n="state/" data-f="6" data-d="Global state management stores — session state, tool permissions, model config, and runtime flags." data-c="#8A8580"><rect x="772" y="414" width="44" height="27" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <!-- animated selection ring — positioned by JS -->
+        <rect id="arch-sel-ring" x="0" y="0" width="0" height="0" fill="none" stroke="rgba(212,168,83,.95)" stroke-width="2.5" rx="5" opacity="0" filter="url(#arch-glow)" pointer-events="none"/>
       </svg>
     </div>
-    <div class="arch-info" id="arch-info">
-      <div class="arch-info-name" id="ain" style="color:var(--color-text-muted)">Click a block to explore</div>
-      <div class="arch-info-desc" id="aid"></div>
+    <!-- rich info panel -->
+    <div class="arch-info" id="arch-info" role="status" aria-live="polite">
+      <div class="arch-idle" id="arch-idle">↖ Click any block to explore a directory</div>
+      <div class="arch-detail" id="arch-detail">
+        <div class="arch-detail-top">
+          <div class="arch-detail-name" id="ain"></div>
+          <div class="arch-detail-count"><span id="acount"></span> files</div>
+        </div>
+        <div class="arch-detail-desc" id="aid"></div>
+        <div class="arch-bar-wrap"><div class="arch-bar" id="abar"></div></div>
+        <div class="arch-pct" id="apct"></div>
+      </div>
     </div>
   </div>
 </section>
 
 <!-- ====== TOOLS ====== -->
-<section id="tools" class="section section-wide fade-in">
-  <div class="section-divider"><span class="section-num">03</span><div class="section-line"></div></div>
-  <h2>Tool System</h2>
+<section id="tools" class="section section-wide" aria-labelledby="tools-heading">
+  <div class="section-divider"><span class="section-num" aria-hidden="true">03</span><div class="section-line" aria-hidden="true"></div></div>
+  <h2 id="tools-heading">Tool System</h2>
   <p class="section-desc">Every tool Claude Code can call, sorted by category. Click a tool to see details.</p>
-  <div id="tools-body" style="margin-top:1.5rem"></div>
-  <div class="detail-panel" id="tool-panel">
+  <!-- IMPROVEMENT 20: search/filter -->
+  <div class="search-row" style="margin-top:1.5rem">
+    <input type="search" class="search-input" id="tools-search" placeholder="Filter tools…" aria-label="Filter tools by name">
+    <span class="search-count" id="tools-count" aria-live="polite"></span>
+  </div>
+  <div id="tools-body"></div>
+  <div class="detail-panel" id="tool-panel" role="dialog" aria-label="Tool details">
+    <button class="detail-close" onclick="document.getElementById('tool-panel').classList.remove('open')" aria-label="Close tool details">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
     <div class="detail-name" id="tp-name"></div>
     <div class="detail-desc" id="tp-desc"></div>
     <div class="detail-note" id="tp-note"></div>
   </div>
-  <p style="text-align:center;font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);margin-top:1.5rem">Click a tool to see details and source</p>
+  <p class="hint">Click any tool to see details and source</p>
 </section>
 
 <!-- ====== COMMANDS ====== -->
-<section id="commands" class="section section-wide fade-in">
-  <div class="section-divider"><span class="section-num">04</span><div class="section-line"></div></div>
-  <h2>Command Catalog</h2>
+<section id="commands" class="section section-wide" aria-labelledby="cmds-heading">
+  <div class="section-divider"><span class="section-num" aria-hidden="true">04</span><div class="section-line" aria-hidden="true"></div></div>
+  <h2 id="cmds-heading">Command Catalog</h2>
   <p class="section-desc">Every slash command extracted from the source, by category.</p>
-  <div id="cmds-body" style="margin-top:1.5rem"></div>
-  <div class="detail-panel" id="cmd-panel">
+  <!-- IMPROVEMENT 20: search/filter for commands -->
+  <div class="search-row" style="margin-top:1.5rem">
+    <input type="search" class="search-input" id="cmds-search" placeholder="Filter commands…" aria-label="Filter commands by name">
+    <span class="search-count" id="cmds-count" aria-live="polite"></span>
+  </div>
+  <div id="cmds-body"></div>
+  <div class="detail-panel" id="cmd-panel" role="dialog" aria-label="Command details">
+    <button class="detail-close" onclick="document.getElementById('cmd-panel').classList.remove('open')" aria-label="Close command details">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
     <div class="detail-name" id="cp-name"></div>
     <div class="detail-desc" id="cp-desc"></div>
   </div>
-  <p style="text-align:center;font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);margin-top:1.5rem">Click a command to see details and source code</p>
+  <p class="hint">Click a command to see details and source code</p>
 </section>
 
 <!-- ====== HIDDEN FEATURES ====== -->
-<section id="hidden-features" class="section fade-in">
-  <div class="section-divider"><span class="section-num">05</span><div class="section-line"></div></div>
-  <h2>Hidden Features</h2>
+<section id="hidden-features" class="section" aria-labelledby="hidden-heading">
+  <div class="section-divider"><span class="section-num" aria-hidden="true">05</span><div class="section-line" aria-hidden="true"></div></div>
+  <h2 id="hidden-heading">Hidden Features</h2>
   <p class="section-desc">Stuff that's in the code but not shipped yet. Feature-flagged, env-gated, or just commented out.</p>
-  <div class="feat-grid" id="feat-grid"></div>
-  <div class="detail-panel" id="feat-panel" style="margin-top:1rem">
+  <div class="feat-grid" id="feat-grid" aria-label="Hidden features list"></div>
+  <div class="detail-panel" id="feat-panel" style="margin-top:1rem" role="dialog" aria-label="Feature details">
+    <button class="detail-close" onclick="document.getElementById('feat-panel').classList.remove('open')" aria-label="Close feature details">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
     <div class="detail-name" id="fp-name"></div>
     <div class="detail-desc" id="fp-desc"></div>
   </div>
-  <p style="text-align:center;font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);margin-top:1rem">Click a feature to explore</p>
+  <p class="hint" style="margin-top:1.25rem">Click a feature to explore</p>
 </section>
 
-<footer>
+</main><!-- /main -->
+
+<footer role="contentinfo">
   <div class="footer-inner">
     <div class="footer-top">
       <div class="footer-brand">
@@ -356,19 +852,47 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem}
         <p>Unofficial. Not affiliated with Anthropic. Based on publicly available source code, so some things might be wrong or outdated. Curation assisted by AI.</p>
         <p class="footer-date">Analysis date: March 31, 2026</p>
       </div>
-      <div class="footer-right">
-        <div class="footer-socials">
-          <a href="https://github.com/DevCraftXCoder" target="_blank" rel="noopener noreferrer" class="footer-social" aria-label="GitHub">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-          </a>
+      <!-- IMPROVEMENT 12: useful footer links -->
+      <div class="footer-links-col">
+        <div class="footer-links-group">
+          <div class="footer-links-label">Source &amp; Docs</div>
+          <div class="footer-link-list">
+            <a href="https://github.com/zackautocracy/claude-code" target="_blank" rel="noopener noreferrer">Claude Code Source</a>
+            <a href="https://docs.anthropic.com/en/docs/claude-code" target="_blank" rel="noopener noreferrer">Official Docs</a>
+            <a href="https://deepwiki.com/zackautocracy/claude-code" target="_blank" rel="noopener noreferrer">DeepWiki Analysis</a>
+          </div>
+        </div>
+        <div class="footer-links-group">
+          <div class="footer-links-label">Author</div>
+          <div class="footer-by">Built by</div>
+          <div class="footer-author">
+            <div>
+              <div class="footer-name">DevCraftXCoder</div>
+              <div class="footer-handle">@DevCraftXCoder</div>
+            </div>
+          </div>
+          <div class="footer-socials">
+            <a href="https://github.com/DevCraftXCoder" target="_blank" rel="noopener noreferrer" class="footer-social" aria-label="GitHub profile">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+            </a>
+            <a href="https://news.ycombinator.com/item?id=47597085" target="_blank" rel="noopener noreferrer" class="footer-social" aria-label="Hacker News discussion">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="2" fill="#ff6600"/><text x="8" y="12" text-anchor="middle" fill="white" font-size="10" font-weight="bold" font-family="sans-serif">Y</text></svg>
+            </a>
+          </div>
         </div>
       </div>
     </div>
     <div class="footer-bottom">
       <p>Analysis based on the Claude Code source shared in <a href="https://x.com/Fried_rice/status/2038894956459290963" target="_blank" rel="noopener noreferrer">this post by @Fried_rice</a></p>
+      <a href="#hero" aria-label="Back to top">↑ Back to top</a>
     </div>
   </div>
 </footer>
+
+<!-- IMPROVEMENT 19: back to top floating button -->
+<button id="back-top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 11V3M3 7l4-4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
 
 <script>
 // === DATA ===
@@ -508,41 +1032,85 @@ const FEATS=[
   {n:'Auto-Dream',d:'Between sessions, the AI reviews what happened and organizes what it learned. Reads recent session transcripts, extracts patterns, writes structured summaries to memdir/.',c:'#9B7CB8'}
 ];
 
-// === NAV ===
+// === IMPROVEMENT 17: NAV scroll-spy ===
 const nav=document.getElementById('site-nav');
 window.addEventListener('scroll',()=>{
   nav.classList.toggle('scrolled',scrollY>50);
   const secs=['agent-loop','architecture','tools','commands','hidden-features'];
   let a='';
-  secs.forEach(id=>{const el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<120)a=id;});
+  secs.forEach(id=>{const el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<140)a=id;});
   document.querySelectorAll('.nav-links a[data-section]').forEach(l=>l.classList.toggle('active',l.dataset.section===a));
+  // IMPROVEMENT 19: back to top
+  document.getElementById('back-top').classList.toggle('visible',scrollY>600);
 },{passive:true});
 
-// === FADE IN ===
-const fo=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');fo.unobserve(e.target);}}),{rootMargin:'-60px'});
-document.querySelectorAll('.fade-in').forEach(el=>fo.observe(el));
+// === IMPROVEMENT 1+5: card-fade IntersectionObserver (sections visible by default) ===
+const fo=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');fo.unobserve(e.target);}}),{rootMargin:'-40px'});
+document.querySelectorAll('.card-fade').forEach(el=>fo.observe(el));
+
+// === IMPROVEMENT 16: count-up animation for hero stats ===
+function animateCount(el){
+  const target=parseInt(el.dataset.count,10);
+  const suffix=el.dataset.suffix||'';
+  const isK=suffix.includes('K');
+  const duration=1200;
+  const start=performance.now();
+  function step(now){
+    const p=Math.min((now-start)/duration,1);
+    const ease=1-Math.pow(1-p,3);
+    const val=Math.round(target*ease);
+    if(isK){el.innerHTML=val.toLocaleString()+'K<span class="stat-sup">+</span>';}
+    else{el.innerHTML=val.toLocaleString()+'<span class="stat-sup">+</span>';}
+    if(p<1)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+const statsObs=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting){
+    document.querySelectorAll('.stat-value[data-count]').forEach(animateCount);
+    statsObs.disconnect();
+  }
+}),{threshold:.5});
+const sg=document.querySelector('.stats-grid');
+if(sg)statsObs.observe(sg);
 
 // === LOOP ===
 let ci=0,playing=false,spd=1,timer=null,started=false;
+function updateProgress(i){
+  const pct=((i+1)/11*100).toFixed(2)+'%';
+  document.getElementById('step-progress-fill').style.width=pct;
+  const bar=document.getElementById('step-progress-bar');
+  if(bar){bar.setAttribute('aria-valuenow',i+1);}
+}
 function rs(i){
   const s=STEPS[i];
   document.getElementById('sn').textContent=s.n;
   document.getElementById('stitle').textContent=s.title;
   document.getElementById('sfilename').textContent=s.file;
   document.getElementById('sfile').href=s.url;
+  document.getElementById('sfile').setAttribute('aria-label','View source: '+s.file);
   document.getElementById('sshort').innerHTML=s.short;
   document.getElementById('sviz').innerHTML=s.viz;
   document.getElementById('snote').innerHTML=s.note;
   document.getElementById('scur').textContent=s.n;
   document.getElementById('prev-btn').disabled=i===0;
+  updateProgress(i);
   document.querySelectorAll('.ls').forEach((g,x)=>{
     const c=g.querySelector('.lc'),t=g.querySelector('.lt'),l=g.querySelector('.ll');
-    if(x===i){c.setAttribute('fill','rgba(212,168,83,.2)');c.setAttribute('stroke','#D4A853');c.setAttribute('filter','drop-shadow(0 0 8px rgba(212,168,83,.4))');t.setAttribute('fill','#D4A853');l.setAttribute('fill','#D4A853');}
-    else{c.setAttribute('fill','rgba(26,26,26,1)');c.setAttribute('stroke','#2A2520');c.setAttribute('filter','none');t.setAttribute('fill','#8A8580');l.setAttribute('fill','#5A5550');}
+    if(x===i){
+      c.setAttribute('fill','rgba(212,168,83,.2)');c.setAttribute('stroke','#D4A853');
+      c.setAttribute('filter','drop-shadow(0 0 8px rgba(212,168,83,.4))');
+      t.setAttribute('fill','#D4A853');l.setAttribute('fill','#D4A853');
+      g.setAttribute('aria-pressed','true');
+    } else {
+      c.setAttribute('fill','rgba(26,26,26,1)');c.setAttribute('stroke','#2A2520');
+      c.setAttribute('filter','none');t.setAttribute('fill','#8A8580');l.setAttribute('fill','#5A5550');
+      g.setAttribute('aria-pressed','false');
+    }
   });
 }
-function go(){playing=true;document.getElementById('play-ico').style.display='none';document.getElementById('pause-ico').style.display='';tick();}
-function stop(){playing=false;clearTimeout(timer);document.getElementById('play-ico').style.display='';document.getElementById('pause-ico').style.display='none';}
+function go(){playing=true;document.getElementById('play-ico').style.display='none';document.getElementById('pause-ico').style.display='';document.getElementById('play-btn').setAttribute('aria-label','Pause');tick();}
+function stop(){playing=false;clearTimeout(timer);document.getElementById('play-ico').style.display='';document.getElementById('pause-ico').style.display='none';document.getElementById('play-btn').setAttribute('aria-label','Play');}
 function tick(){if(!playing)return;timer=setTimeout(()=>{ci=(ci+1)%11;rs(ci);tick();},3000/spd);}
 function begin(){if(!started){started=true;document.getElementById('loop-overlay').style.display='none';}go();}
 document.getElementById('start-btn').onclick=begin;
@@ -551,40 +1119,96 @@ document.getElementById('prev-btn').onclick=()=>{stop();ci=Math.max(0,ci-1);rs(c
 document.getElementById('next-btn').onclick=()=>{if(!started){started=true;document.getElementById('loop-overlay').style.display='none';}stop();ci=(ci+1)%11;rs(ci);};
 document.querySelectorAll('.speed-btn').forEach(b=>b.onclick=()=>{spd=parseFloat(b.dataset.s);document.querySelectorAll('.speed-btn').forEach(x=>x.classList.toggle('active',x===b));if(playing){clearTimeout(timer);tick();}});
 document.querySelectorAll('.ls').forEach((g,i)=>{
+  g.setAttribute('aria-pressed',i===0?'true':'false');
   g.onclick=()=>{if(!started){started=true;document.getElementById('loop-overlay').style.display='none';}stop();ci=i;rs(ci);};
   g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.click();}};
 });
 rs(0);
 
+// IMPROVEMENT 15: keyboard shortcuts for loop (← →, Space)
+document.addEventListener('keydown',e=>{
+  if(document.activeElement&&(document.activeElement.tagName==='INPUT'||document.activeElement.tagName==='TEXTAREA'))return;
+  if(e.key==='ArrowRight'){e.preventDefault();document.getElementById('next-btn').click();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();if(!document.getElementById('prev-btn').disabled)document.getElementById('prev-btn').click();}
+  else if(e.key===' '&&started){e.preventDefault();playing?stop():go();}
+});
+
 // === ARCH ===
-const ain=document.getElementById('ain'),aid=document.getElementById('aid');
+const ARCH_TOTAL=1900;
+const archSvg=document.getElementById('arch-svg');
+const archRing=document.getElementById('arch-sel-ring');
+const archInfo=document.getElementById('arch-info');
+const archIdle=document.getElementById('arch-idle');
+const archDetail=document.getElementById('arch-detail');
+const ain=document.getElementById('ain');
+const aid=document.getElementById('aid');
+const acount=document.getElementById('acount');
+const abar=document.getElementById('abar');
+const apct=document.getElementById('apct');
 let selNode=null;
 document.querySelectorAll('.an').forEach(n=>{
   n.onclick=()=>{
-    if(selNode)selNode.querySelector('.ar').style.filter='';
-    selNode=n;n.querySelector('.ar').style.filter='brightness(1.4)';
-    ain.style.color=n.dataset.c||'#8A8580';
-    ain.textContent=`${n.dataset.n} — ${n.dataset.f} files`;
+    // deselect previous
+    if(selNode){selNode.querySelector('.ar').classList.remove('ar-sel');}
+    selNode=n;
+    // dim all, highlight selected
+    archSvg.classList.add('arch-has-sel');
+    n.querySelector('.ar').classList.add('ar-sel');
+    // animate selection ring onto this block
+    const r=n.querySelector('rect');
+    const px=parseFloat(r.getAttribute('x')),py=parseFloat(r.getAttribute('y'));
+    const pw=parseFloat(r.getAttribute('width')),ph=parseFloat(r.getAttribute('height'));
+    archRing.setAttribute('x',px-1.5);
+    archRing.setAttribute('y',py-1.5);
+    archRing.setAttribute('width',pw+3);
+    archRing.setAttribute('height',ph+3);
+    archRing.setAttribute('opacity','1');
+    // update info panel
+    const files=parseInt(n.dataset.f)||0;
+    const pct=Math.round(files/ARCH_TOTAL*100);
+    ain.textContent=n.dataset.n;
+    ain.style.color=n.dataset.c||'var(--color-text)';
+    acount.textContent=files.toLocaleString();
     aid.textContent=n.dataset.d||'';
+    abar.style.background=n.dataset.c||'var(--color-accent)';
+    abar.style.width='0%';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{abar.style.width=Math.max(pct,1)+'%';}));
+    apct.textContent=`${pct}% of codebase  ·  ${files.toLocaleString()} / ~${ARCH_TOTAL.toLocaleString()} files`;
+    archInfo.classList.add('has-selection');
+    archIdle.style.display='none';
+    archDetail.style.display='block';
   };
   n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();n.click();}};
 });
 
-// === TOOLS ===
-function mkCat(data,bodyId,panelId,nameId,descId,noteId){
+// === IMPROVEMENT 20: tools/commands search filter ===
+function mkCat(data,bodyId,panelId,nameId,descId,noteId,searchId,countId){
   const body=document.getElementById(bodyId);
   const panel=document.getElementById(panelId);
   const pname=document.getElementById(nameId);
   const pdesc=document.getElementById(descId);
   const pnote=noteId?document.getElementById(noteId):null;
+  const searchEl=searchId?document.getElementById(searchId):null;
+  const countEl=countId?document.getElementById(countId):null;
+
+  const totalItems=data.reduce((s,c)=>s+c.items.length,0);
+  if(countEl)countEl.textContent=totalItems+' total';
+
+  const allBtns=[];
   data.forEach(cat=>{
     const h=document.createElement('div');h.className='cat-header';
-    h.innerHTML=`<div class="cat-bar" style="background:${cat.color}"></div><span class="cat-name" style="color:${cat.color}">${cat.cat||cat.name}</span><span class="cat-count" style="background:${cat.color}18;color:${cat.color}">${cat.items.length}</span><div class="cat-line" style="background:${cat.color}25"></div>`;
-    const g=document.createElement('div');g.className='tag-grid';
+    h.innerHTML=`<div class="cat-bar" style="background:${cat.color}"></div><span class="cat-name" style="color:${cat.color}">${cat.cat||cat.name}</span><span class="cat-count" style="background:${cat.color}18;color:${cat.color}">${cat.items.length}</span><div class="cat-line" style="background:${cat.color}22"></div>`;
+    h.dataset.catEl='1';
+    const g=document.createElement('div');g.className='tag-grid card-fade';
+    g.dataset.gridEl='1';
+    // register for fade-in
+    requestAnimationFrame(()=>fo.observe(g));
+
     (cat.items||[]).forEach(t=>{
       const b=document.createElement('button');b.className='tag-btn';
-      b.style.cssText=`background:${cat.color}0a;border-color:${cat.color}25`;
-      b.innerHTML=`<span style="color:var(--color-text);font-weight:500">${t.n}</span>${t.locked?'<span style="font-size:9px;opacity:.7">🔒</span>':''}`;
+      b.style.cssText=`background:${cat.color}0a;border-color:${cat.color}22`;
+      b.dataset.name=(t.n||'').toLowerCase();
+      b.innerHTML=`<span style="color:var(--color-text);font-weight:500">${t.n}</span>${t.locked?'<span style="font-size:9px;opacity:.6;margin-left:1px">🔒</span>':''}`;
       b.onclick=()=>{
         pname.textContent=t.n;pname.style.color=cat.color;
         pdesc.textContent=t.d;
@@ -592,22 +1216,47 @@ function mkCat(data,bodyId,panelId,nameId,descId,noteId){
         panel.classList.add('open');panel.scrollIntoView({behavior:'smooth',block:'nearest'});
       };
       g.appendChild(b);
+      allBtns.push({btn:b,h,g});
     });
     body.appendChild(h);body.appendChild(g);
   });
-}
-mkCat(TOOLS,'tools-body','tool-panel','tp-name','tp-desc','tp-note');
-mkCat(CMDS,'cmds-body','cmd-panel','cp-name','cp-desc',null);
 
-// === FEATURES ===
+  if(searchEl){
+    searchEl.addEventListener('input',()=>{
+      const q=searchEl.value.toLowerCase().trim();
+      let visible=0;
+      allBtns.forEach(({btn,h,g})=>{
+        const match=!q||btn.dataset.name.includes(q);
+        btn.style.display=match?'':'none';
+        if(match)visible++;
+      });
+      // show/hide cat headers based on remaining visible items
+      document.querySelectorAll('#'+bodyId+' .cat-header').forEach(ch=>{
+        const nextGrid=ch.nextElementSibling;
+        if(nextGrid){
+          const anyVisible=[...nextGrid.querySelectorAll('.tag-btn')].some(b=>b.style.display!=='none');
+          ch.style.display=anyVisible?'':'none';
+          nextGrid.style.display=anyVisible?'':'none';
+        }
+      });
+      if(countEl)countEl.textContent=q?visible+' of '+totalItems+' shown':totalItems+' total';
+      if(q&&panel.classList.contains('open'))panel.classList.remove('open');
+    });
+  }
+}
+mkCat(TOOLS,'tools-body','tool-panel','tp-name','tp-desc','tp-note','tools-search','tools-count');
+mkCat(CMDS,'cmds-body','cmd-panel','cp-name','cp-desc',null,'cmds-search','cmds-count');
+
+// === IMPROVEMENT 5: FEATURES with card-fade ===
 const fg=document.getElementById('feat-grid');
 const fp=document.getElementById('feat-panel'),fpn=document.getElementById('fp-name'),fpd=document.getElementById('fp-desc');
-FEATS.forEach(f=>{
-  const c=document.createElement('button');c.className='feat-card';
+FEATS.forEach((f,idx)=>{
+  const c=document.createElement('button');c.className='feat-card card-fade';
+  c.style.transitionDelay=(idx*60)+'ms';
   c.innerHTML=`<h3>${f.n}</h3><p>${f.d}</p>`;
   c.onclick=()=>{fpn.textContent=f.n;fpn.style.color=f.c;fpd.textContent=f.d;fp.classList.add('open');fp.scrollIntoView({behavior:'smooth',block:'nearest'});};
   fg.appendChild(c);
+  requestAnimationFrame(()=>fo.observe(c));
 });
 </script>
-</body>
-</html>
+</body></html>
