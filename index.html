@@ -5,585 +5,846 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Devxcoder Unpacked</title>
 <meta name="description" content="What actually happens when you type a message into Claude Code? The agent loop, tools, multi-agent orchestration, and unreleased features, mapped from source.">
-<meta name="theme-color" content="#0D0D0D">
-<!-- IMPROVEMENT 11: preconnect + preload fonts properly -->
+<meta name="theme-color" content="#0a0a0a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* === DESIGN TOKENS === */
 :root{
-  --font-heading:'DM Sans',sans-serif;
+  --font-heading:'Syne',sans-serif;
   --font-body:'DM Sans',sans-serif;
   --font-mono:'JetBrains Mono',monospace;
-  --color-bg:#0d0d0d;
-  --color-surface:#1a1a1a;
-  --color-surface-2:#202020;
-  --color-accent:#d4a853;
-  --color-accent-dim:rgba(212,168,83,.15);
-  --color-accent-glow:rgba(212,168,83,.25);
-  /* IMPROVEMENT 18: improved contrast — was #8a8580 (~3.5:1), now #9e9891 (~4.6:1) */
-  --color-text:#e8e4df;
-  --color-text-muted:#9e9891;
-  --color-text-subtle:#6e6a65;
-  --color-code:#7b9eb8;
-  --color-border:#2a2520;
-  --color-border-soft:rgba(42,37,32,.5);
+  --color-bg:#0a0a0a;
+  --color-surface:#141414;
+  --color-surface-2:#1a1a1a;
+  --color-accent:#e94560;
+  --color-accent-dim:rgba(233,69,96,.12);
+  --color-accent-glow:rgba(233,69,96,.22);
+  --color-text:#f0ece8;
+  --color-text-muted:#9a9490;
+  --color-text-subtle:#5a5652;
+  --color-code:#7ba8c8;
+  --color-border:#222222;
+  --color-border-soft:rgba(34,34,34,.6);
   --radius-sm:.375rem;
-  --radius-md:.5rem;
+  --radius-md:.625rem;
+  --radius-lg:1rem;
   --radius-full:9999px;
   --transition-fast:.15s ease;
   --transition-base:.25s ease;
 }
+
+/* === RESET === */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border:0}
 html{scroll-behavior:smooth}
-body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-::selection{background:var(--color-accent);color:#0d0d0d}
+body{
+  background:var(--color-bg);
+  color:var(--color-text);
+  font-family:var(--font-body);
+  font-size:1rem;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+  width:100%;
+}
+::selection{background:var(--color-accent);color:#fff}
 a{color:inherit;text-decoration:none}
-button{background:none;border:none;cursor:pointer;font:inherit;color:inherit}
+button{background:none;cursor:pointer;font:inherit;color:inherit}
 img,svg,video{display:block;max-width:100%}
 ul,ol{list-style:none}
-
-/* IMPROVEMENT 13: global focus ring — accessible keyboard nav */
 :focus-visible{outline:2px solid var(--color-accent);outline-offset:3px;border-radius:var(--radius-sm)}
+
+/* === SKIP LINK === */
+.skip-link{
+  position:absolute;left:-9999px;top:1rem;
+  background:var(--color-accent);color:#fff;
+  padding:.5rem 1rem;border-radius:var(--radius-sm);
+  font-family:var(--font-heading);font-weight:700;z-index:1000
+}
+.skip-link:focus{left:1rem}
 
 /* === NAV === */
 nav#site-nav{
   position:fixed;top:0;left:0;right:0;z-index:50;
+  height:60px;
   padding:0 1.5rem;
   display:flex;align-items:center;justify-content:space-between;
   border-bottom:1px solid transparent;
   transition:background .3s,border-color .3s,backdrop-filter .3s;
-  height:56px
+  width:100%;box-sizing:border-box;
 }
 nav#site-nav.scrolled{
-  background:rgba(13,13,13,.9);
+  background:rgba(10,10,10,.92);
   border-color:var(--color-border);
-  backdrop-filter:blur(16px)
+  backdrop-filter:blur(20px)
 }
-.nav-brand{font-family:var(--font-heading);font-size:1rem;font-weight:700;letter-spacing:-.01em}
+.nav-brand{
+  font-family:var(--font-heading);
+  font-size:1.0625rem;
+  font-weight:800;
+  letter-spacing:-.01em;
+  white-space:nowrap;
+}
 .nav-brand span{color:var(--color-accent)}
-.nav-links{display:flex;gap:1.5rem;font-family:var(--font-heading);font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--color-text-muted)}
-.nav-links a{transition:color var(--transition-fast);padding:.25rem 0;position:relative}
-.nav-links a::after{content:'';position:absolute;bottom:-2px;left:0;right:0;height:1px;background:var(--color-accent);transform:scaleX(0);transition:transform var(--transition-base);transform-origin:left}
+.nav-links{
+  display:flex;
+  gap:1.5rem;
+  font-family:var(--font-heading);
+  font-size:.75rem;
+  text-transform:uppercase;
+  letter-spacing:.07em;
+  color:var(--color-text-muted);
+}
+.nav-links a{
+  transition:color var(--transition-fast);
+  padding:.25rem 0;
+  position:relative;
+  white-space:nowrap;
+}
+.nav-links a::after{
+  content:'';position:absolute;bottom:-2px;left:0;right:0;height:1.5px;
+  background:var(--color-accent);
+  transform:scaleX(0);
+  transition:transform var(--transition-base);
+  transform-origin:left
+}
 .nav-links a:hover{color:var(--color-text)}
 .nav-links a.active{color:var(--color-accent)}
 .nav-links a.active::after{transform:scaleX(1)}
-/* IMPROVEMENT 10: mobile nav */
-@media(max-width:640px){
-  .nav-links{gap:.5rem;font-size:.65rem}
+
+@media(max-width:768px){
   nav#site-nav{padding:0 1rem}
+  .nav-links{gap:.75rem;font-size:.65rem}
 }
-@media(max-width:420px){.nav-links{gap:.375rem}}
+@media(max-width:480px){
+  .nav-links{gap:.5rem;font-size:.6rem}
+  .nav-links a[data-section="commands"]{display:none}
+}
+@media(max-width:380px){
+  .nav-links a[data-section="architecture"]{display:none}
+}
 
 /* === HERO === */
-/* IMPROVEMENT 2: tighten hero — was 100vh creating dead space */
 #hero{
   position:relative;
-  min-height:min(100vh,900px);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:80px 1.5rem 5rem;
-  overflow:hidden;text-align:center
+  min-height:min(100dvh,900px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:clamp(5rem,12vw,8rem) 1.5rem clamp(3rem,6vw,5rem);
+  overflow:hidden;
+  text-align:center;
+  width:100%;
+  box-sizing:border-box;
 }
-.grid-bg{position:absolute;inset:0;opacity:.035}
+
+/* Grid background */
+.grid-bg{position:absolute;inset:0;opacity:.025;pointer-events:none}
 .grid-bg div{
   position:absolute;inset:0;
-  background-image:linear-gradient(rgba(212,168,83,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(212,168,83,.35) 1px,transparent 1px);
-  background-size:60px 60px;
-  animation:drift 25s linear infinite
+  background-image:
+    linear-gradient(rgba(233,69,96,.45) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(233,69,96,.45) 1px,transparent 1px);
+  background-size:64px 64px;
+  animation:drift 30s linear infinite;
 }
-@keyframes drift{0%{transform:translate(0,0)}100%{transform:translate(60px,60px)}}
+@keyframes drift{0%{transform:translate(0,0)}100%{transform:translate(64px,64px)}}
+.grid-fade{
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse 90% 70% at 50% 110%,var(--color-bg) 25%,transparent 70%);
+  pointer-events:none;z-index:1
+}
 
-/* radial fade at bottom of grid */
-.grid-fade{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 110%,var(--color-bg) 30%,transparent 70%);pointer-events:none;z-index:1}
+/* Decorative accent orb */
+.hero-orb{
+  position:absolute;top:-20%;left:50%;transform:translateX(-50%);
+  width:min(600px,120vw);height:min(600px,120vw);
+  background:radial-gradient(circle,rgba(233,69,96,.08) 0%,transparent 65%);
+  pointer-events:none;z-index:1;
+}
 
-/* IMPROVEMENT 6: improved typographic scale */
+/* Hero content */
+.hero-eyebrow{
+  position:relative;z-index:10;
+  display:inline-flex;align-items:center;gap:.5rem;
+  margin-bottom:1.25rem;
+  padding:.375rem .875rem;
+  border-radius:var(--radius-full);
+  border:1px solid rgba(233,69,96,.25);
+  background:rgba(233,69,96,.06);
+  font-family:var(--font-mono);
+  font-size:.75rem;
+  color:var(--color-accent);
+  letter-spacing:.06em;
+  text-transform:uppercase;
+}
+.hero-eyebrow-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--color-accent);
+  animation:pulse-dot 2s ease-in-out infinite;
+}
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+
 #hero h1{
   font-family:var(--font-heading);
-  font-size:clamp(2.25rem,7vw,5.5rem);
-  font-weight:700;
+  font-size:clamp(2.5rem,7.5vw,5.5rem);
+  font-weight:800;
   line-height:1.05;
   letter-spacing:-.03em;
   color:var(--color-text);
-  max-width:820px;
-  position:relative;z-index:10
+  max-width:840px;
+  position:relative;z-index:10;
 }
 #hero h1 span{color:var(--color-accent)}
-.hero-badges{
-  margin-top:1.25rem;
-  display:flex;flex-wrap:wrap;justify-content:center;gap:.625rem;
-  position:relative;z-index:10
-}
-.badge-link{
-  display:inline-flex;align-items:center;gap:.5rem;
-  padding:.375rem 1rem;border-radius:var(--radius-full);
-  font-family:var(--font-heading);font-size:.8125rem;
-  transition:all var(--transition-base)
-}
-.badge-dw{border:1px solid rgba(0,126,198,.3);background:rgba(0,126,198,.05);color:#5baddc}
-.badge-dw:hover{background:rgba(0,126,198,.12);border-color:rgba(0,126,198,.6);transform:translateY(-1px)}
-.badge-hn{border:1px solid rgba(255,102,0,.3);background:rgba(255,102,0,.05);color:#ff8533}
-.badge-hn:hover{background:rgba(255,102,0,.12);border-color:rgba(255,102,0,.6);transform:translateY(-1px)}
 
 .hero-desc{
-  margin-top:1.5rem;
+  margin-top:1.25rem;
   font-family:var(--font-body);
   font-size:clamp(.9375rem,1.8vw,1.125rem);
   color:var(--color-text-muted);
-  max-width:600px;
-  line-height:1.7;
-  position:relative;z-index:10
+  max-width:580px;
+  line-height:1.75;
+  position:relative;z-index:10;
 }
 .hero-desc em{color:var(--color-text);font-style:normal;font-weight:500}
 
-/* IMPROVEMENT 7: tighten stats spacing */
+/* Hero badges */
+.hero-badges{
+  margin-top:1.5rem;
+  display:flex;flex-wrap:wrap;justify-content:center;gap:.625rem;
+  position:relative;z-index:10;
+}
+.badge-link{
+  display:inline-flex;align-items:center;gap:.5rem;
+  padding:.4375rem 1rem;border-radius:var(--radius-full);
+  font-family:var(--font-body);font-size:.8125rem;font-weight:500;
+  transition:all var(--transition-base);
+  min-height:44px;
+}
+.badge-dw{border:1px solid rgba(0,126,198,.3);background:rgba(0,126,198,.06);color:#5baddc}
+.badge-dw:hover{background:rgba(0,126,198,.14);border-color:rgba(0,126,198,.6);transform:translateY(-1px)}
+.badge-hn{border:1px solid rgba(255,102,0,.3);background:rgba(255,102,0,.06);color:#ff8533}
+.badge-hn:hover{background:rgba(255,102,0,.14);border-color:rgba(255,102,0,.6);transform:translateY(-1px)}
+
+/* Stats grid */
 .stats-grid{
   margin-top:3rem;
   display:grid;grid-template-columns:repeat(4,1fr);gap:1.5rem;
-  max-width:680px;width:100%;
-  position:relative;z-index:10
+  max-width:700px;width:100%;
+  position:relative;z-index:10;
 }
 @media(max-width:640px){
-  .stats-grid{grid-template-columns:repeat(2,1fr);gap:1.25rem;margin-top:2rem}
+  .stats-grid{
+    grid-template-columns:repeat(2,1fr);
+    gap:1rem;margin-top:2rem;
+    max-width:340px;
+  }
 }
+.stat-item{text-align:center}
 .stat-value{
   font-family:var(--font-heading);
-  font-size:clamp(2rem,4.5vw,3.5rem);
-  font-weight:700;color:var(--color-accent);
-  font-variant-numeric:tabular-nums;line-height:1
+  font-size:clamp(2rem,4.5vw,3rem);
+  font-weight:800;
+  color:var(--color-accent);
+  font-variant-numeric:tabular-nums;
+  line-height:1;
 }
 .stat-sup{font-size:.45em;vertical-align:super}
 .stat-label{
-  margin-top:.375rem;
-  font-family:var(--font-heading);font-size:.625rem;
+  margin-top:.4rem;
+  font-family:var(--font-body);font-size:.6875rem;
   color:var(--color-text-muted);
-  text-transform:uppercase;letter-spacing:.12em
+  text-transform:uppercase;letter-spacing:.12em;
+  font-weight:500;
 }
 
-/* IMPROVEMENT 4: prominent CTA button with glow */
+/* CTA button */
 .cta-btn{
   display:inline-flex;align-items:center;gap:.625rem;
-  margin-top:3rem;
-  padding:.875rem 2rem;
-  border:1px solid rgba(212,168,83,.5);
-  color:var(--color-accent);
+  margin-top:2.75rem;
+  padding:1rem 2.25rem;
+  background:var(--color-accent);
+  color:#fff;
   border-radius:var(--radius-full);
-  font-family:var(--font-heading);font-size:.8125rem;font-weight:700;
-  text-transform:uppercase;letter-spacing:.12em;
-  transition:background var(--transition-base),border-color var(--transition-base),box-shadow var(--transition-base),transform var(--transition-base);
+  font-family:var(--font-heading);font-size:.875rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.1em;
+  transition:all var(--transition-base);
   position:relative;z-index:10;
-  box-shadow:0 0 0 0 var(--color-accent-glow)
+  box-shadow:0 0 0 0 var(--color-accent-glow);
+  min-height:44px;
 }
 .cta-btn:hover{
-  background:rgba(212,168,83,.1);
-  border-color:var(--color-accent);
-  box-shadow:0 0 20px 4px var(--color-accent-glow);
-  transform:translateY(-2px)
+  background:#ff2d4e;
+  box-shadow:0 0 24px 6px var(--color-accent-glow);
+  transform:translateY(-2px);
 }
 .cta-btn:active{transform:translateY(0)}
-/* IMPROVEMENT 3: animated scroll chevron */
 .cta-arrow{
   display:inline-flex;align-items:center;justify-content:center;
-  animation:bounce-down 1.8s ease-in-out infinite
+  animation:bounce-down 1.8s ease-in-out infinite;
 }
-@keyframes bounce-down{
-  0%,100%{transform:translateY(0)}
-  50%{transform:translateY(4px)}
-}
+@keyframes bounce-down{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
 
 /* === SECTIONS === */
-/* IMPROVEMENT 7: consistent section rhythm */
-.section{padding:5rem 1.5rem;max-width:64rem;margin:0 auto}
-@media(max-width:640px){.section{padding:3.5rem 1rem}}
-.section-wide{max-width:80rem}
-.section-divider{display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem}
-.section-num{
-  font-family:var(--font-heading);color:var(--color-accent);
-  font-size:.8125rem;letter-spacing:.12em;text-transform:uppercase;
-  flex-shrink:0
+.section{
+  padding:clamp(3rem,7vw,5rem) 1.5rem;
+  max-width:64rem;
+  margin:0 auto;
+  width:100%;
+  box-sizing:border-box;
 }
-.section-line{height:1px;flex:1;background:linear-gradient(90deg,var(--color-border) 0%,transparent 100%)}
+.section-wide{max-width:80rem}
 
-/* IMPROVEMENT 6: improved h2 scale */
+@media(max-width:768px){
+  .section{padding:3rem 1rem}
+}
+
+.section-divider{
+  display:flex;align-items:center;gap:1rem;
+  margin-bottom:1.5rem;
+}
+.section-num{
+  font-family:var(--font-mono);
+  color:var(--color-accent);
+  font-size:.8125rem;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  flex-shrink:0;
+}
+.section-line{
+  height:1px;flex:1;
+  background:linear-gradient(90deg,var(--color-border) 0%,transparent 100%);
+}
+
 .section h2{
   font-family:var(--font-heading);
-  font-size:clamp(1.625rem,3.5vw,2.75rem);
-  font-weight:700;
+  font-size:clamp(1.75rem,3.5vw,2.75rem);
+  font-weight:800;
   letter-spacing:-.025em;
-  line-height:1.15
+  line-height:1.1;
 }
+.section h2 em{font-style:normal;color:var(--color-accent)}
 .section-desc{
   margin-top:.875rem;
   font-family:var(--font-body);
   font-size:clamp(.9rem,1.6vw,1.0625rem);
   color:var(--color-text-muted);
-  max-width:600px;
-  line-height:1.7
+  max-width:560px;
+  line-height:1.7;
 }
 
-/* IMPROVEMENT 1+5: section fade — sections visible by default, cards animate */
-/* Removed fade-in from sections; applied to inner cards via .card-fade */
+/* Section separators */
+.section+.section,.section-wide+.section,.section+.section-wide,.section-wide+.section-wide{
+  border-top:1px solid var(--color-border-soft);
+}
+
+/* Card fade animation */
 .card-fade{
   opacity:0;transform:translateY(16px);
-  transition:opacity .5s ease,transform .5s ease
+  transition:opacity .5s ease,transform .5s ease;
 }
 .card-fade.visible{opacity:1;transform:none}
 
 /* === AGENT LOOP === */
-.pipeline-wrap{overflow-x:auto;padding:.5rem .5rem 1rem;margin:0 -.5rem;-webkit-overflow-scrolling:touch}
+.pipeline-wrap{
+  overflow-x:auto;
+  padding:.5rem .5rem 1rem;
+  margin:0 -.5rem;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:var(--color-border) transparent;
+}
 .step-card{
   margin-top:1.5rem;
   border-radius:var(--radius-md);
   border:1px solid var(--color-border);
-  background:rgba(13,13,13,.5);
-  overflow:hidden;position:relative;
-  transition:border-color var(--transition-base)
+  background:rgba(10,10,10,.6);
+  overflow:hidden;
+  position:relative;
+  transition:border-color var(--transition-base);
+  width:100%;
+  box-sizing:border-box;
 }
-.step-header{padding:1rem 1.25rem;display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem}
-.step-title{display:flex;align-items:center;gap:.75rem;font-family:var(--font-heading);font-size:.9375rem;font-weight:600}
+.step-header{
+  padding:1.125rem 1.25rem;
+  display:flex;align-items:flex-start;
+  justify-content:space-between;
+  gap:.75rem;
+  flex-wrap:wrap;
+}
+.step-title{
+  display:flex;align-items:center;gap:.75rem;
+  font-family:var(--font-heading);font-size:1rem;font-weight:700;
+}
 .step-badge{
   display:inline-flex;align-items:center;justify-content:center;
-  width:1.625rem;height:1.625rem;border-radius:var(--radius-full);
+  width:1.75rem;height:1.75rem;border-radius:var(--radius-full);
   background:var(--color-accent-dim);color:var(--color-accent);
-  font-family:var(--font-mono);font-size:.75rem;font-weight:700;flex-shrink:0
+  font-family:var(--font-mono);font-size:.75rem;font-weight:700;
+  flex-shrink:0;
+  border:1px solid rgba(233,69,96,.25);
 }
 .step-file-link{
   display:inline-flex;align-items:center;gap:.375rem;
-  padding:.375rem .625rem;border-radius:var(--radius-sm);
+  padding:.375rem .75rem;border-radius:var(--radius-sm);
   font-family:var(--font-mono);font-size:.6875rem;
-  border:1px solid rgba(123,158,184,.25);background:rgba(123,158,184,.06);
-  color:var(--color-code);flex-shrink:0;white-space:nowrap;
-  transition:filter var(--transition-fast),background var(--transition-fast)
+  border:1px solid rgba(123,168,200,.2);
+  background:rgba(123,168,200,.05);
+  color:var(--color-code);
+  flex-shrink:0;white-space:nowrap;
+  transition:filter var(--transition-fast),background var(--transition-fast);
+  min-height:36px;
 }
-.step-file-link:hover{filter:brightness(1.3);background:rgba(123,158,184,.12)}
+.step-file-link:hover{filter:brightness(1.3);background:rgba(123,168,200,.12)}
 .step-short{
-  padding:0 1.25rem .75rem;padding-left:calc(1.25rem + 1.625rem + .75rem);
-  font-family:var(--font-body);font-size:.875rem;color:var(--color-text-muted)
+  padding:0 1.25rem .875rem;
+  padding-left:calc(1.25rem + 1.75rem + .75rem);
+  font-family:var(--font-body);font-size:.875rem;
+  color:var(--color-text-muted);
 }
 .step-viz{
-  margin:0 1.25rem 1rem;min-height:130px;padding:1.25rem;
-  border:1px solid var(--color-border);border-radius:var(--radius-md);
-  background:var(--color-bg)
+  margin:0 1.25rem 1.125rem;
+  min-height:120px;padding:1.125rem;
+  border:1px solid var(--color-border);
+  border-radius:var(--radius-md);
+  background:var(--color-bg);
+  overflow-x:auto;
 }
 .terminal-block{
-  background:#090909;border-radius:var(--radius-md);padding:1rem;
-  font-family:var(--font-mono);font-size:.8125rem;
-  border:1px solid rgba(42,37,32,.6)
+  background:#060606;
+  border-radius:var(--radius-sm);
+  padding:1rem;
+  font-family:var(--font-mono);
+  font-size:.8125rem;
+  border:1px solid rgba(34,34,34,.8);
+  min-width:280px;
 }
 .terminal-header{
   display:flex;align-items:center;gap:.5rem;
-  margin-bottom:.75rem;font-size:.6875rem;color:var(--color-text-muted)
+  margin-bottom:.75rem;
+  font-size:.6875rem;color:var(--color-text-muted);
 }
-.dot-green{width:8px;height:8px;border-radius:50%;background:#6BA368;flex-shrink:0}
+.dot-green{width:8px;height:8px;border-radius:50%;background:#4caf70;flex-shrink:0}
 .terminal-line{display:flex;align-items:flex-start;gap:.5rem}
 .t-prompt{color:var(--color-accent);flex-shrink:0}
 .t-text{color:var(--color-text)}
 .cursor{
   display:inline-block;width:.5rem;height:1rem;
-  background:rgba(212,168,83,.8);margin-left:2px;vertical-align:middle;
-  animation:blink 1s step-end infinite
+  background:rgba(233,69,96,.8);
+  margin-left:2px;vertical-align:middle;
+  animation:blink 1s step-end infinite;
 }
 @keyframes blink{50%{opacity:0}}
 .step-note{
-  padding:.75rem 1.25rem;
+  padding:.875rem 1.25rem;
   border-top:1px solid var(--color-border-soft);
   font-family:var(--font-body);font-size:.8125rem;
-  color:var(--color-text-muted);line-height:1.6
+  color:var(--color-text-muted);line-height:1.65;
 }
 .step-controls{
-  display:flex;align-items:center;justify-content:space-between;gap:1rem;
-  padding:.75rem 1.25rem;
+  display:flex;align-items:center;justify-content:space-between;gap:.75rem;
+  padding:.875rem 1.25rem;
   border-top:1px solid var(--color-border-soft);
-  background:rgba(26,26,26,.4)
+  background:rgba(20,20,20,.5);
+  flex-wrap:wrap;
 }
 .ctrl-btns{display:flex;align-items:center;gap:.5rem}
 .ctrl-btn{
-  width:1.875rem;height:1.875rem;
+  width:2.25rem;height:2.25rem;
   display:inline-flex;align-items:center;justify-content:center;
-  border-radius:var(--radius-sm);color:var(--color-text-muted);
-  transition:color var(--transition-fast),background var(--transition-fast)
+  border-radius:var(--radius-sm);
+  color:var(--color-text-muted);
+  transition:color var(--transition-fast),background var(--transition-fast);
+  min-width:44px;min-height:44px;
 }
-.ctrl-btn:hover:not(:disabled){color:var(--color-text);background:rgba(42,37,32,.4)}
-.ctrl-btn:disabled{opacity:.2;cursor:not-allowed}
+.ctrl-btn:hover:not(:disabled){color:var(--color-text);background:rgba(233,69,96,.08)}
+.ctrl-btn:disabled{opacity:.25;cursor:not-allowed}
 .play-btn{
-  width:2.25rem;height:2.25rem;border-radius:var(--radius-full);
+  width:2.5rem;height:2.5rem;
+  border-radius:var(--radius-full);
   display:inline-flex;align-items:center;justify-content:center;
-  border:1px solid rgba(212,168,83,.55);color:var(--color-accent);
-  transition:background var(--transition-fast),border-color var(--transition-fast),box-shadow var(--transition-fast)
+  border:1.5px solid rgba(233,69,96,.5);
+  color:var(--color-accent);
+  transition:all var(--transition-fast);
+  min-width:44px;min-height:44px;
 }
 .play-btn:hover{
-  background:rgba(212,168,83,.1);border-color:var(--color-accent);
-  box-shadow:0 0 10px 2px var(--color-accent-glow)
+  background:rgba(233,69,96,.1);
+  border-color:var(--color-accent);
+  box-shadow:0 0 12px 3px var(--color-accent-glow);
 }
 .step-counter{
   font-family:var(--font-mono);font-size:.75rem;
-  color:var(--color-text-muted);font-variant-numeric:tabular-nums
+  color:var(--color-text-muted);
+  font-variant-numeric:tabular-nums;
 }
-/* IMPROVEMENT 15: progress bar on agent loop */
 .step-progress{
-  height:2px;background:var(--color-border);
-  position:relative;overflow:hidden
+  height:2px;
+  background:var(--color-border);
+  position:relative;overflow:hidden;
 }
 .step-progress-fill{
   position:absolute;top:0;left:0;height:100%;
   background:var(--color-accent);
-  transition:width .4s ease
+  transition:width .4s ease;
 }
-.speed-btns{display:flex;background:rgba(42,37,32,.25);border-radius:var(--radius-sm);padding:2px;gap:1px}
+.speed-btns{
+  display:flex;
+  background:rgba(34,34,34,.4);
+  border-radius:var(--radius-sm);
+  padding:2px;gap:1px;
+}
 .speed-btn{
-  padding:.25rem .5rem;border-radius:.25rem;
-  font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted);
-  transition:all var(--transition-fast)
+  padding:.3125rem .5rem;border-radius:.25rem;
+  font-family:var(--font-mono);font-size:.75rem;
+  color:var(--color-text-muted);
+  transition:all var(--transition-fast);
+  min-height:32px;
 }
 .speed-btn:hover{color:var(--color-text)}
 .speed-btn.active{background:var(--color-accent-dim);color:var(--color-accent)}
 .play-overlay{
   position:absolute;inset:0;z-index:20;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:rgba(13,13,13,.85);backdrop-filter:blur(6px)
+  background:rgba(10,10,10,.88);
+  backdrop-filter:blur(8px);
 }
 .play-overlay-btn{
-  width:4.5rem;height:4.5rem;border-radius:var(--radius-full);
+  width:5rem;height:5rem;border-radius:var(--radius-full);
   border:2px solid var(--color-accent);color:var(--color-accent);
   display:inline-flex;align-items:center;justify-content:center;
-  transition:background var(--transition-base),box-shadow var(--transition-base),transform var(--transition-base)
+  transition:all var(--transition-base);
+  min-width:44px;min-height:44px;
 }
 .play-overlay-btn:hover{
-  background:rgba(212,168,83,.12);
-  box-shadow:0 0 24px 6px var(--color-accent-glow);
-  transform:scale(1.05)
+  background:rgba(233,69,96,.12);
+  box-shadow:0 0 28px 8px var(--color-accent-glow);
+  transform:scale(1.05);
 }
 .play-overlay p{
-  margin-top:.875rem;
-  font-family:var(--font-body);font-size:.8125rem;
-  color:var(--color-text-muted);max-width:20rem;text-align:center
+  margin-top:1rem;
+  font-family:var(--font-body);font-size:.875rem;
+  color:var(--color-text-muted);max-width:22rem;text-align:center;
 }
 
-/* === ARCH === */
+/* === ARCHITECTURE === */
 .legend{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.25rem}
-.legend-item{display:flex;align-items:center;gap:.375rem;font-size:.75rem;color:var(--color-text-muted);font-family:var(--font-heading)}
+.legend-item{
+  display:flex;align-items:center;gap:.375rem;
+  font-size:.75rem;color:var(--color-text-muted);
+  font-family:var(--font-body);
+}
 .legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
-.arch-wrap{border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;background:var(--color-bg);position:relative}
-/* block transitions */
-.arch-node{cursor:pointer}
-.arch-node:focus-visible .ar{outline:none}
+.arch-wrap{
+  border:1px solid var(--color-border);
+  border-radius:var(--radius-md);
+  overflow:hidden;
+  background:var(--color-bg);
+  position:relative;
+}
 .ar{transition:opacity .22s ease,filter .22s ease}
 .arch-node:hover .ar{filter:brightness(1.18)}
-/* dim-all / highlight-selected */
-.arch-has-sel .ar{opacity:.28;filter:saturate(.3)}
+.arch-has-sel .ar{opacity:.25;filter:saturate(.25)}
 .arch-has-sel .ar.ar-sel{opacity:1;filter:saturate(1) brightness(1.12)}
-/* animated selection ring */
-#arch-sel-ring{pointer-events:none;fill:none;stroke:rgba(212,168,83,.95);stroke-width:2.5;rx:5;
-  transition:x .22s cubic-bezier(.4,0,.2,1),y .22s cubic-bezier(.4,0,.2,1),width .22s cubic-bezier(.4,0,.2,1),height .22s cubic-bezier(.4,0,.2,1),opacity .18s ease}
-/* info panel */
+#arch-sel-ring{
+  pointer-events:none;fill:none;
+  stroke:rgba(233,69,96,.95);stroke-width:2.5;
+  transition:x .22s cubic-bezier(.4,0,.2,1),y .22s cubic-bezier(.4,0,.2,1),width .22s cubic-bezier(.4,0,.2,1),height .22s cubic-bezier(.4,0,.2,1),opacity .18s ease;
+}
 .arch-info{
   margin-top:1rem;
   border:1px solid var(--color-border);
   border-radius:var(--radius-md);
   overflow:hidden;
-  transition:border-color .25s ease
+  transition:border-color .25s ease;
 }
-.arch-info.has-selection{border-color:rgba(212,168,83,.35)}
+.arch-info.has-selection{border-color:rgba(233,69,96,.3)}
 .arch-idle{
   padding:1.25rem 1.5rem;
   font-family:var(--font-body);font-size:.875rem;
-  color:var(--color-text-subtle);text-align:center;font-style:italic
+  color:var(--color-text-subtle);text-align:center;font-style:italic;
 }
 .arch-detail{
   display:none;
   padding:1.25rem 1.5rem;
-  animation:arch-in .22s ease
+  animation:arch-in .22s ease;
 }
 @keyframes arch-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.arch-detail-top{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.625rem;flex-wrap:wrap}
+.arch-detail-top{
+  display:flex;align-items:baseline;justify-content:space-between;
+  gap:1rem;margin-bottom:.625rem;flex-wrap:wrap;
+}
 .arch-detail-name{font-family:var(--font-mono);font-size:1.125rem;font-weight:700}
 .arch-detail-count{font-family:var(--font-mono);font-size:.875rem;color:var(--color-text-muted);flex-shrink:0}
 .arch-detail-desc{font-family:var(--font-body);font-size:.875rem;color:var(--color-text-muted);line-height:1.65;margin-bottom:1rem}
-.arch-bar-wrap{height:5px;background:rgba(255,255,255,.06);border-radius:9999px;overflow:hidden;margin-bottom:.5rem}
-.arch-bar{height:100%;border-radius:9999px;transition:width .45s cubic-bezier(.4,0,.2,1)}
+.arch-bar-wrap{height:4px;background:rgba(255,255,255,.06);border-radius:var(--radius-full);overflow:hidden;margin-bottom:.5rem}
+.arch-bar{height:100%;border-radius:var(--radius-full);transition:width .45s cubic-bezier(.4,0,.2,1)}
 .arch-pct{font-family:var(--font-mono);font-size:.6875rem;color:var(--color-text-subtle)}
 
+/* Arch scroll hint */
+.arch-scroll-hint{
+  display:none;
+  text-align:center;
+  font-family:var(--font-mono);font-size:.6875rem;
+  color:var(--color-text-subtle);
+  margin-top:.625rem;
+}
+@media(max-width:768px){
+  .arch-scroll-hint{display:block}
+  .arch-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+
 /* === TOOLS / COMMANDS === */
-/* IMPROVEMENT 20: search/filter input */
 .search-row{
   display:flex;align-items:center;gap:.75rem;
-  margin-bottom:1rem
+  margin-bottom:1rem;
+  flex-wrap:wrap;
 }
 .search-input{
-  flex:1;
+  flex:1;min-width:200px;
   background:var(--color-surface);
   border:1px solid var(--color-border);
   border-radius:var(--radius-sm);
-  padding:.5rem .875rem;
+  padding:.625rem 1rem;
   font-family:var(--font-mono);font-size:.8125rem;
   color:var(--color-text);
   outline:none;
-  transition:border-color var(--transition-fast)
+  transition:border-color var(--transition-fast);
+  height:44px;
 }
 .search-input::placeholder{color:var(--color-text-subtle)}
-.search-input:focus{border-color:rgba(212,168,83,.4)}
+.search-input:focus{border-color:rgba(233,69,96,.4)}
 .search-count{
   font-family:var(--font-mono);font-size:.75rem;
-  color:var(--color-text-muted);white-space:nowrap
+  color:var(--color-text-muted);white-space:nowrap;
 }
 .cat-header{
   display:flex;align-items:center;gap:.75rem;
-  margin-bottom:.625rem;margin-top:1.5rem
+  margin-bottom:.625rem;margin-top:1.75rem;
+  flex-wrap:wrap;
 }
 .cat-bar{width:3px;height:1.125rem;border-radius:var(--radius-full);flex-shrink:0}
-.cat-name{font-family:var(--font-heading);font-size:.6875rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em}
-.cat-count{font-family:var(--font-mono);font-size:.625rem;padding:.1rem .375rem;border-radius:var(--radius-full)}
+.cat-name{
+  font-family:var(--font-heading);
+  font-size:.6875rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.1em;
+}
+.cat-count{
+  font-family:var(--font-mono);font-size:.625rem;
+  padding:.1rem .4rem;border-radius:var(--radius-full);
+}
 .cat-line{height:1px;flex:1}
-.tag-grid{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.5rem}
+.tag-grid{
+  display:flex;flex-wrap:wrap;gap:.375rem;margin-bottom:.5rem;
+}
 .tag-btn{
   display:inline-flex;align-items:center;gap:.375rem;
-  padding:.375rem .625rem;border-radius:var(--radius-sm);
-  font-family:var(--font-mono);font-size:.75rem;border:1px solid transparent;
+  padding:.4375rem .75rem;border-radius:var(--radius-sm);
+  font-family:var(--font-mono);font-size:.75rem;
+  border:1px solid transparent;
   cursor:pointer;
-  transition:filter var(--transition-fast),transform var(--transition-fast)
+  transition:filter var(--transition-fast),transform var(--transition-fast);
+  min-height:36px;
 }
 .tag-btn:hover{filter:brightness(1.3);transform:translateY(-1px)}
 .tag-btn:active{transform:translateY(0)}
 
-/* IMPROVEMENT 9: improved detail panel with close button */
+/* Detail panel */
 .detail-panel{
   margin-top:1rem;
-  border:1px solid rgba(212,168,83,.25);border-radius:var(--radius-md);
-  padding:1.125rem 1.25rem;
+  border:1px solid rgba(233,69,96,.2);
+  border-radius:var(--radius-md);
+  padding:1.25rem 1.375rem;
   display:none;
-  background:rgba(212,168,83,.03);
+  background:rgba(233,69,96,.03);
   position:relative;
-  animation:panel-in .2s ease
+  animation:panel-in .2s ease;
 }
 @keyframes panel-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .detail-panel.open{display:block}
 .detail-close{
-  position:absolute;top:.75rem;right:.75rem;
-  width:1.5rem;height:1.5rem;
+  position:absolute;top:.875rem;right:.875rem;
+  width:1.625rem;height:1.625rem;
   display:inline-flex;align-items:center;justify-content:center;
   border-radius:var(--radius-sm);
   color:var(--color-text-muted);
-  transition:color var(--transition-fast),background var(--transition-fast)
+  transition:color var(--transition-fast),background var(--transition-fast);
+  min-width:44px;min-height:44px;
 }
-.detail-close:hover{color:var(--color-text);background:rgba(42,37,32,.4)}
-.detail-name{font-family:var(--font-heading);font-weight:600;font-size:1rem;margin-bottom:.5rem}
+.detail-close:hover{color:var(--color-text);background:rgba(233,69,96,.1)}
+.detail-name{
+  font-family:var(--font-heading);font-weight:700;font-size:1.0625rem;
+  margin-bottom:.5rem;padding-right:2.5rem;
+}
 .detail-desc{font-family:var(--font-body);font-size:.9rem;color:var(--color-text-muted);line-height:1.65}
 .detail-note{margin-top:.75rem;font-family:var(--font-mono);font-size:.6875rem;color:var(--color-text-subtle)}
 
-/* === FEATURES === */
-.feat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;margin-top:1.75rem}
+/* === FEATURES / HIDDEN === */
+.feat-grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:.875rem;
+  margin-top:1.75rem;
+  width:100%;
+}
 @media(max-width:540px){.feat-grid{grid-template-columns:1fr}}
-/* IMPROVEMENT 5: apply card-fade to feature cards */
 .feat-card{
-  border-radius:var(--radius-md);padding:1.125rem;
-  background:var(--color-surface);cursor:pointer;text-align:left;width:100%;
-  border:1px solid rgba(212,168,83,.1);border-left:3px solid var(--color-accent);
-  transition:filter var(--transition-fast),transform var(--transition-base),border-color var(--transition-base),box-shadow var(--transition-base)
+  border-radius:var(--radius-md);
+  padding:1.25rem;
+  background:var(--color-surface);
+  cursor:pointer;text-align:left;width:100%;
+  border:1px solid var(--color-border);
+  border-left:3px solid var(--color-accent);
+  transition:filter var(--transition-fast),transform var(--transition-base),border-color var(--transition-base),box-shadow var(--transition-base);
+  min-height:44px;
 }
 .feat-card:hover{
-  filter:brightness(1.08);
+  filter:brightness(1.1);
   transform:translateY(-2px);
-  border-color:rgba(212,168,83,.25);
-  box-shadow:0 4px 16px rgba(212,168,83,.08)
+  border-color:rgba(233,69,96,.3);
+  box-shadow:0 4px 20px rgba(233,69,96,.07);
 }
 .feat-card:active{transform:translateY(0)}
-.feat-card h3{font-family:var(--font-heading);font-size:.9375rem;font-weight:700;margin-bottom:.4rem}
+.feat-card h3{
+  font-family:var(--font-heading);
+  font-size:.9375rem;font-weight:700;
+  margin-bottom:.4375rem;
+}
 .feat-card p{
-  font-family:var(--font-body);font-size:.8125rem;color:var(--color-text-muted);
-  line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
+  font-family:var(--font-body);font-size:.8125rem;
+  color:var(--color-text-muted);
+  line-height:1.55;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
 }
 
-/* IMPROVEMENT 14: ARIA live region for detail panels */
-[aria-live="polite"]{all:initial}
-
 /* === FOOTER === */
-/* IMPROVEMENT 12: improved footer layout */
-footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-top:2rem}
+footer{
+  border-top:1px solid var(--color-border);
+  padding:clamp(2.5rem,6vw,4rem) 1.5rem clamp(2rem,4vw,3rem);
+  margin-top:2rem;
+  width:100%;box-sizing:border-box;
+}
 .footer-inner{max-width:64rem;margin:0 auto}
-.footer-top{display:grid;grid-template-columns:1fr;gap:2.5rem}
-@media(min-width:768px){.footer-top{grid-template-columns:1fr auto;align-items:start;gap:3rem}}
-.footer-brand h2{font-family:var(--font-heading);font-size:1.375rem;font-weight:700;letter-spacing:-.02em}
+.footer-top{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:2.5rem;
+}
+@media(min-width:768px){
+  .footer-top{grid-template-columns:1fr auto;align-items:start;gap:3rem}
+}
+.footer-brand h2{
+  font-family:var(--font-heading);
+  font-size:1.375rem;font-weight:800;letter-spacing:-.02em;
+}
 .footer-brand h2 span{color:var(--color-accent)}
 .footer-brand p{
   margin-top:.875rem;
   font-family:var(--font-body);font-size:.875rem;
-  color:var(--color-text-muted);max-width:28rem;line-height:1.65
+  color:var(--color-text-muted);
+  max-width:28rem;line-height:1.65;
 }
-.footer-date{margin-top:.5rem;font-family:var(--font-mono);font-size:.6875rem;color:var(--color-text-subtle)}
+.footer-date{
+  margin-top:.5rem;
+  font-family:var(--font-mono);font-size:.6875rem;
+  color:var(--color-text-subtle);
+}
 .footer-links-col{display:flex;flex-direction:column;gap:1.5rem}
-.footer-links-group{}
 .footer-links-label{
   font-family:var(--font-mono);font-size:.6875rem;
-  color:var(--color-text-subtle);text-transform:uppercase;letter-spacing:.1em;
-  margin-bottom:.625rem
+  color:var(--color-text-subtle);
+  text-transform:uppercase;letter-spacing:.1em;
+  margin-bottom:.625rem;
 }
 .footer-link-list{display:flex;flex-direction:column;gap:.375rem}
 .footer-link-list a{
-  font-family:var(--font-heading);font-size:.875rem;
+  font-family:var(--font-body);font-size:.875rem;
   color:var(--color-text-muted);
-  transition:color var(--transition-fast)
+  transition:color var(--transition-fast);
+  min-height:28px;display:inline-flex;align-items:center;
 }
 .footer-link-list a:hover{color:var(--color-accent)}
 .footer-by{font-family:var(--font-mono);font-size:.625rem;color:var(--color-text-subtle);text-transform:uppercase;letter-spacing:.1em}
 .footer-author{display:flex;align-items:center;gap:.75rem;margin-top:.5rem}
-.footer-name{font-family:var(--font-heading);font-size:.875rem;font-weight:500}
+.footer-name{font-family:var(--font-heading);font-size:.875rem;font-weight:700}
 .footer-handle{font-family:var(--font-mono);font-size:.75rem;color:var(--color-text-muted)}
 .footer-socials{display:flex;align-items:center;gap:.5rem;margin-top:.75rem}
 .footer-social{
   display:inline-flex;align-items:center;justify-content:center;
-  width:2rem;height:2rem;border-radius:var(--radius-sm);
+  width:2.25rem;height:2.25rem;border-radius:var(--radius-sm);
   color:var(--color-text-muted);
-  background:var(--color-surface);border:1px solid var(--color-border);
-  transition:color var(--transition-fast),border-color var(--transition-fast),background var(--transition-fast)
+  background:var(--color-surface);
+  border:1px solid var(--color-border);
+  transition:color var(--transition-fast),border-color var(--transition-fast),background var(--transition-fast);
+  min-width:44px;min-height:44px;
 }
-.footer-social:hover{color:var(--color-accent);border-color:rgba(212,168,83,.3);background:var(--color-accent-dim)}
+.footer-social:hover{
+  color:var(--color-accent);
+  border-color:rgba(233,69,96,.3);
+  background:var(--color-accent-dim);
+}
 .footer-bottom{
   margin-top:2.5rem;padding-top:1.5rem;
   border-top:1px solid var(--color-border-soft);
-  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;
-  font-family:var(--font-body);font-size:.75rem;color:var(--color-text-subtle)
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:.75rem;
+  font-family:var(--font-body);font-size:.75rem;
+  color:var(--color-text-subtle);
 }
 .footer-bottom a{color:var(--color-code);transition:color var(--transition-fast)}
 .footer-bottom a:hover{color:var(--color-accent)}
 
-/* IMPROVEMENT 19: back to top button */
+/* === BACK TO TOP === */
 #back-top{
   position:fixed;bottom:1.5rem;right:1.5rem;z-index:40;
-  width:2.5rem;height:2.5rem;border-radius:var(--radius-full);
-  background:var(--color-surface);border:1px solid var(--color-border);
+  width:2.75rem;height:2.75rem;border-radius:var(--radius-full);
+  background:var(--color-surface);
+  border:1px solid var(--color-border);
   color:var(--color-text-muted);
   display:inline-flex;align-items:center;justify-content:center;
   opacity:0;pointer-events:none;
   transition:opacity var(--transition-base),color var(--transition-fast),border-color var(--transition-fast),transform var(--transition-fast),box-shadow var(--transition-fast);
-  transform:translateY(8px)
+  transform:translateY(8px);
+  min-width:44px;min-height:44px;
 }
 #back-top.visible{opacity:1;pointer-events:auto;transform:translateY(0)}
 #back-top:hover{
-  color:var(--color-accent);border-color:rgba(212,168,83,.4);
-  box-shadow:0 4px 16px rgba(0,0,0,.4)
+  color:var(--color-accent);
+  border-color:rgba(233,69,96,.35);
+  box-shadow:0 4px 20px rgba(0,0,0,.5);
 }
 
 /* === UTILITY === */
 .ic{
   font-family:var(--font-mono);font-size:.875em;
-  background:rgba(123,158,184,.1);padding:.1em .35em;
-  border-radius:3px;color:var(--color-code)
+  background:rgba(123,168,200,.1);
+  padding:.1em .35em;
+  border-radius:3px;
+  color:var(--color-code);
 }
 .hint{
-  text-align:center;font-family:var(--font-mono);font-size:.75rem;
-  color:var(--color-text-muted);margin-top:1.25rem
+  text-align:center;
+  font-family:var(--font-mono);font-size:.75rem;
+  color:var(--color-text-muted);
+  margin-top:1.25rem;
 }
 
-/* === SECTION SEPARATORS === */
-.section+.section,.section-wide+.section{
-  border-top:1px solid var(--color-border-soft)
+/* Mobile-specific overflow guard */
+@media(max-width:768px){
+  #hero,
+  .section,
+  .section-wide,
+  footer{
+    overflow-x:hidden;
+  }
 }
 </style>
 </head>
 <body>
 
-<!-- IMPROVEMENT 14: skip-to-main for keyboard users -->
-<a href="#agent-loop" style="position:absolute;left:-9999px;top:1rem;background:var(--color-accent);color:#0d0d0d;padding:.5rem 1rem;border-radius:4px;font-weight:600;z-index:1000" onfocus="this.style.left='1rem'" onblur="this.style.left='-9999px'">Skip to content</a>
+<a href="#agent-loop" class="skip-link">Skip to content</a>
 
 <nav id="site-nav" role="navigation" aria-label="Site navigation">
   <a href="#hero" class="nav-brand">Devxcoder <span>Unpacked</span></a>
@@ -601,7 +862,16 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
 <section id="hero" aria-label="Hero">
   <div class="grid-bg" aria-hidden="true"><div></div></div>
   <div class="grid-fade" aria-hidden="true"></div>
+  <div class="hero-orb" aria-hidden="true"></div>
+
+  <div class="hero-eyebrow" aria-hidden="true">
+    <span class="hero-eyebrow-dot"></span>
+    Source-mapped from 1,900+ files
+  </div>
+
   <h1>Devxcoder <span>Unpacked</span></h1>
+  <p class="hero-desc">What actually happens when you type a message into Claude Code? <em>The agent loop, tools, multi-agent orchestration, and unreleased features</em>, mapped straight from the source.</p>
+
   <div class="hero-badges">
     <a href="https://deepwiki.com/zackautocracy/claude-code" target="_blank" rel="noopener noreferrer" class="badge-link badge-dw" aria-label="Ask DeepWiki about Claude Code source">
       <svg width="14" height="14" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" style="border-radius:3px"><circle cx="16" cy="16" r="14" fill="#007ec6"/></svg>
@@ -612,29 +882,28 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
       Featured on Hacker News
     </a>
   </div>
-  <p class="hero-desc">What actually happens when you type a message into Claude Code? <em>The agent loop, tools, multi-agent orchestration, and unreleased features</em>, mapped straight from the source.</p>
-  <!-- IMPROVEMENT 16: stat counter elements — animated by JS -->
+
   <div class="stats-grid" aria-label="Codebase statistics">
-    <div style="text-align:center">
+    <div class="stat-item">
       <div class="stat-value" data-count="1900" data-suffix="+">1,900<span class="stat-sup">+</span></div>
       <div class="stat-label">Files</div>
     </div>
-    <div style="text-align:center">
+    <div class="stat-item">
       <div class="stat-value" data-count="519" data-suffix="K+">519K<span class="stat-sup">+</span></div>
       <div class="stat-label">Lines of Code</div>
     </div>
-    <div style="text-align:center">
-      <div class="stat-value">—</div>
+    <div class="stat-item">
+      <div class="stat-value">50<span class="stat-sup">+</span></div>
       <div class="stat-label">Tools</div>
     </div>
-    <div style="text-align:center">
+    <div class="stat-item">
       <div class="stat-value" data-count="95" data-suffix="+">95<span class="stat-sup">+</span></div>
       <div class="stat-label">Commands</div>
     </div>
   </div>
+
   <a href="#agent-loop" class="cta-btn">
     Start exploring
-    <!-- IMPROVEMENT 3: animated arrow -->
     <span class="cta-arrow" aria-hidden="true">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 9l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </span>
@@ -643,34 +912,37 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
 
 <!-- ====== AGENT LOOP ====== -->
 <section id="agent-loop" class="section" aria-labelledby="loop-heading">
-  <div class="section-divider"><span class="section-num" aria-hidden="true">01</span><div class="section-line" aria-hidden="true"></div></div>
+  <div class="section-divider">
+    <span class="section-num" aria-hidden="true">01</span>
+    <div class="section-line" aria-hidden="true"></div>
+  </div>
   <h2 id="loop-heading">The Agent Loop</h2>
   <p class="section-desc">From keypress to rendered response, step by step through the source.</p>
   <div class="pipeline-wrap" style="margin-top:2.5rem">
     <svg id="loop-svg" viewBox="0 0 880 150" style="width:100%;min-width:700px;height:auto" role="navigation" aria-label="Agent loop steps — click a step to view details">
-      <line x1="60" y1="70" x2="100" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <line x1="140" y1="70" x2="180" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <line x1="220" y1="70" x2="260" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <line x1="300" y1="70" x2="340" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <line x1="380" y1="70" x2="420" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <line x1="460" y1="70" x2="500" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <line x1="540" y1="70" x2="580" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <line x1="620" y1="70" x2="660" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <line x1="700" y1="70" x2="740" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <line x1="780" y1="70" x2="820" y2="70" stroke="#2A2520" stroke-width="2"/>
-      <path d="M 600 90 C 640 175, 320 175, 360 90" fill="none" stroke="#2A2520" stroke-width="1.5" stroke-dasharray="4 4"/>
-      <polygon points="356,92 360,86 364,92" fill="#2A2520"/>
-      <g class="ls" data-i="0" tabindex="0" role="button" aria-label="Step 1: User Input"><circle cx="40" cy="70" r="20" fill="rgba(212,168,83,.2)" stroke="#D4A853" stroke-width="2" class="lc"/><text x="40" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#D4A853" class="lt" pointer-events="none">1</text><text x="40" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#D4A853" class="ll" pointer-events="none">Input</text></g>
-      <g class="ls" data-i="1" tabindex="0" role="button" aria-label="Step 2: Message"><circle cx="120" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="120" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">2</text><text x="120" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Message</text></g>
-      <g class="ls" data-i="2" tabindex="0" role="button" aria-label="Step 3: History"><circle cx="200" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="200" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">3</text><text x="200" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">History</text></g>
-      <g class="ls" data-i="3" tabindex="0" role="button" aria-label="Step 4: System Prompt"><circle cx="280" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="280" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">4</text><text x="280" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">System</text></g>
-      <g class="ls" data-i="4" tabindex="0" role="button" aria-label="Step 5: API Streaming"><circle cx="360" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="360" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">5</text><text x="360" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">API</text></g>
-      <g class="ls" data-i="5" tabindex="0" role="button" aria-label="Step 6: Token Parsing"><circle cx="440" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="440" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">6</text><text x="440" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Tokens</text></g>
-      <g class="ls" data-i="6" tabindex="0" role="button" aria-label="Step 7: Tool Detection"><circle cx="520" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="520" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">7</text><text x="520" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Tools?</text></g>
-      <g class="ls" data-i="7" tabindex="0" role="button" aria-label="Step 8: Tool Execution Loop"><circle cx="600" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="600" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">8</text><text x="600" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Loop</text></g>
-      <g class="ls" data-i="8" tabindex="0" role="button" aria-label="Step 9: Response Rendering"><circle cx="680" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="680" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">9</text><text x="680" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Render</text></g>
-      <g class="ls" data-i="9" tabindex="0" role="button" aria-label="Step 10: Post-Sampling Hooks"><circle cx="760" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="760" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">10</text><text x="760" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Hooks</text></g>
-      <g class="ls" data-i="10" tabindex="0" role="button" aria-label="Step 11: Await Next Input"><circle cx="840" cy="70" r="20" fill="rgba(26,26,26,1)" stroke="#2A2520" stroke-width="2" class="lc"/><text x="840" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#8A8580" class="lt" pointer-events="none">11</text><text x="840" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#5A5550" class="ll" pointer-events="none">Await</text></g>
+      <line x1="60" y1="70" x2="100" y2="70" stroke="#222" stroke-width="2"/>
+      <line x1="140" y1="70" x2="180" y2="70" stroke="#222" stroke-width="2"/>
+      <line x1="220" y1="70" x2="260" y2="70" stroke="#222" stroke-width="2"/>
+      <line x1="300" y1="70" x2="340" y2="70" stroke="#222" stroke-width="2"/>
+      <line x1="380" y1="70" x2="420" y2="70" stroke="#222" stroke-width="2"/>
+      <line x1="460" y1="70" x2="500" y2="70" stroke="#222" stroke-width="2"/>
+      <line x1="540" y1="70" x2="580" y2="70" stroke="#222" stroke-width="2"/>
+      <line x1="620" y1="70" x2="660" y2="70" stroke="#222" stroke-width="2"/>
+      <line x1="700" y1="70" x2="740" y2="70" stroke="#222" stroke-width="2"/>
+      <line x1="780" y1="70" x2="820" y2="70" stroke="#222" stroke-width="2"/>
+      <path d="M 600 90 C 640 175, 320 175, 360 90" fill="none" stroke="#222" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <polygon points="356,92 360,86 364,92" fill="#222"/>
+      <g class="ls" data-i="0" tabindex="0" role="button" aria-label="Step 1: User Input"><circle cx="40" cy="70" r="20" fill="rgba(233,69,96,.15)" stroke="#e94560" stroke-width="2" class="lc"/><text x="40" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#e94560" class="lt" pointer-events="none">1</text><text x="40" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#e94560" class="ll" pointer-events="none">Input</text></g>
+      <g class="ls" data-i="1" tabindex="0" role="button" aria-label="Step 2: Message"><circle cx="120" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="120" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">2</text><text x="120" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">Message</text></g>
+      <g class="ls" data-i="2" tabindex="0" role="button" aria-label="Step 3: History"><circle cx="200" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="200" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">3</text><text x="200" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">History</text></g>
+      <g class="ls" data-i="3" tabindex="0" role="button" aria-label="Step 4: System Prompt"><circle cx="280" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="280" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">4</text><text x="280" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">System</text></g>
+      <g class="ls" data-i="4" tabindex="0" role="button" aria-label="Step 5: API Streaming"><circle cx="360" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="360" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">5</text><text x="360" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">API</text></g>
+      <g class="ls" data-i="5" tabindex="0" role="button" aria-label="Step 6: Token Parsing"><circle cx="440" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="440" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">6</text><text x="440" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">Tokens</text></g>
+      <g class="ls" data-i="6" tabindex="0" role="button" aria-label="Step 7: Tool Detection"><circle cx="520" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="520" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">7</text><text x="520" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">Tools?</text></g>
+      <g class="ls" data-i="7" tabindex="0" role="button" aria-label="Step 8: Tool Execution Loop"><circle cx="600" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="600" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">8</text><text x="600" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">Loop</text></g>
+      <g class="ls" data-i="8" tabindex="0" role="button" aria-label="Step 9: Response Rendering"><circle cx="680" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="680" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">9</text><text x="680" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">Render</text></g>
+      <g class="ls" data-i="9" tabindex="0" role="button" aria-label="Step 10: Post-Sampling Hooks"><circle cx="760" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="760" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">10</text><text x="760" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">Hooks</text></g>
+      <g class="ls" data-i="10" tabindex="0" role="button" aria-label="Step 11: Await Next Input"><circle cx="840" cy="70" r="20" fill="rgba(20,20,20,1)" stroke="#222" stroke-width="2" class="lc"/><text x="840" y="75" text-anchor="middle" font-size="14" font-family="var(--font-mono)" fill="#5a5652" class="lt" pointer-events="none">11</text><text x="840" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="#3a3634" class="ll" pointer-events="none">Await</text></g>
     </svg>
   </div>
   <div class="step-card" role="region" aria-label="Agent loop step detail" aria-live="polite">
@@ -680,12 +952,14 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
       </button>
       <p>Watch what happens when you send a message to Claude Code</p>
     </div>
-    <!-- IMPROVEMENT 15: progress bar -->
     <div class="step-progress" role="progressbar" aria-valuemin="1" aria-valuemax="11" aria-valuenow="1" id="step-progress-bar">
       <div class="step-progress-fill" id="step-progress-fill" style="width:9.09%"></div>
     </div>
     <div class="step-header">
-      <div class="step-title"><span class="step-badge" id="sn" aria-label="Step number">1</span><span id="stitle">User Input</span></div>
+      <div class="step-title">
+        <span class="step-badge" id="sn" aria-label="Step number">1</span>
+        <span id="stitle">User Input</span>
+      </div>
       <a id="sfile" href="#" target="_blank" rel="noopener noreferrer" class="step-file-link" aria-label="View source file">
         <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4.5 1.5h-2a1 1 0 00-1 1v11a1 1 0 001 1h11a1 1 0 001-1v-2"/><path d="M9.5 1.5h5v5"/><path d="M14.5 1.5l-7 7"/></svg>
         <span id="sfilename">src/components/TextInput.tsx</span>
@@ -725,49 +999,51 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
 
 <!-- ====== ARCHITECTURE ====== -->
 <section id="architecture" class="section section-wide" aria-labelledby="arch-heading">
-  <div class="section-divider"><span class="section-num" aria-hidden="true">02</span><div class="section-line" aria-hidden="true"></div></div>
+  <div class="section-divider">
+    <span class="section-num" aria-hidden="true">02</span>
+    <div class="section-line" aria-hidden="true"></div>
+  </div>
   <h2 id="arch-heading">Architecture Explorer</h2>
   <p class="section-desc">Click any block to explore what's inside each directory.</p>
   <div style="margin-top:2rem">
     <div class="legend" aria-label="Color legend">
-      <div class="legend-item"><div class="legend-dot" style="background:#D4A853"></div>Tools &amp; Commands</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#6BA368"></div>Core Processing</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#7B9EB8"></div>UI Layer</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#C17B5E"></div>Infrastructure</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#8A8580"></div>Support &amp; Utilities</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#9B7CB8"></div>Personality &amp; UX</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#e94560"></div>Tools &amp; Commands</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#4caf70"></div>Core Processing</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#7ba8c8"></div>UI Layer</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#c8895e"></div>Infrastructure</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#8a8480"></div>Support &amp; Utilities</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#9b7cb8"></div>Personality &amp; UX</div>
     </div>
     <div class="arch-wrap">
-      <svg id="arch-svg" viewBox="0 0 900 500" style="width:100%;height:auto;display:block" aria-label="Source tree architecture map" role="img">
+      <svg id="arch-svg" viewBox="0 0 900 500" style="width:100%;min-width:700px;height:auto;display:block" aria-label="Source tree architecture map" role="img">
         <defs>
           <filter id="arch-glow" x="-8%" y="-8%" width="116%" height="116%">
             <feGaussianBlur stdDeviation="3.5" result="blur"/>
             <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
           </filter>
         </defs>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="utils/ — 564 files" data-n="utils/" data-f="564" data-d="Shared utility modules — the largest directory by far. Covers API helpers, message formatting, stream parsing, file I/O, and dozens of small helpers used across the entire codebase." data-c="#8A8580"><rect x="3" y="3" width="455" height="291" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">utils/</text><text x="11" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">564 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="components/ — 389 files" data-n="components/" data-f="389" data-d="React (Ink) components for the terminal UI. Handles message rendering, input, permission dialogs, progress bars, and all visual elements you see in the CLI." data-c="#7B9EB8"><rect x="3" y="297" width="455" height="200" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="317" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">components/</text><text x="11" y="335" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">389 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="commands/ — 189 files" data-n="commands/" data-f="189" data-d="95+ slash command handlers — from /help and /clear to /ultraplan and /advisor. Each file maps to a command the user can invoke." data-c="#D4A853"><rect x="461" y="3" width="162" height="271" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">commands/</text><text x="469" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">189 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="tools/ — 184 files" data-n="tools/" data-f="184" data-d="42 built-in tool implementations plus 11 feature-gated tools registered in tools.ts. Covers Read, Write, Bash, Grep, Glob, WebFetch, Agent, Workflow, and more." data-c="#D4A853"><rect x="626" y="3" width="158" height="271" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="634" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">tools/</text><text x="634" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">184 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="services/ — 130 files" data-n="services/" data-f="130" data-d="Core service layer — API streaming, MCP server management, context compaction, cost tracking, and analytics. The engine room." data-c="#6BA368"><rect x="787" y="3" width="110" height="271" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="795" y="23" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">services/</text><text x="795" y="41" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">130 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="hooks/ — 104 files" data-n="hooks/" data-f="104" data-d="React hooks for terminal UI state management. Manages conversation history, tool permissions, streaming state, and session lifecycle." data-c="#7B9EB8"><rect x="461" y="277" width="211" height="113" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="297" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">hooks/</text><text x="469" y="315" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">104 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="ink/ — 96 files" data-n="ink/" data-f="96" data-d="Ink framework extensions — React rendering in the terminal via Yoga flexbox. Patches and extends Ink to work with Claude Code's streaming model." data-c="#7B9EB8"><rect x="461" y="393" width="211" height="104" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="413" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">ink/</text><text x="469" y="431" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">96 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="bridge/ — 31 files" data-n="bridge/" data-f="31" data-d="Remote control infrastructure — control Claude Code from your phone or browser. Full session relay with permission approvals and message routing." data-c="#C17B5E"><rect x="675" y="277" width="94" height="73" fill="#C17B5E" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="297" fill="#0D0D0D" font-size="13" font-weight="600" font-family="var(--font-mono)">bridge/</text><text x="683" y="315" fill="rgba(13,13,13,.6)" font-size="11" font-family="var(--font-mono)">31 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="constants/ — 21 files" data-n="constants/" data-f="21" data-d="Configuration constants, feature flags, model defaults, and environment-controlled values that gate unreleased features." data-c="#8A8580"><rect x="675" y="353" width="94" height="48" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="373" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">constants/</text><text x="683" y="389" fill="rgba(13,13,13,.6)" font-size="10" font-family="var(--font-mono)">21 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="skills/ — 20 files" data-n="skills/" data-f="20" data-d="Skill system — loadable prompt modules for specialized tasks. Skills are injected as instructions into the current conversation on demand." data-c="#D4A853"><rect x="675" y="404" width="94" height="46" fill="#D4A853" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="424" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">skills/</text><text x="683" y="440" fill="rgba(13,13,13,.6)" font-size="10" font-family="var(--font-mono)">20 files</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="cli/ — 19 files" data-n="cli/" data-f="19" data-d="CLI transport layer — stdin/stdout, NDJSON protocol, remote IO adapters. Entry point from the terminal into the agent loop." data-c="#C17B5E"><rect x="675" y="453" width="94" height="44" fill="#C17B5E" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="473" fill="#0D0D0D" font-size="12" font-weight="600" font-family="var(--font-mono)">cli/</text></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="keybindings/ — 14 files" data-n="keybindings/" data-f="14" data-d="Terminal keyboard shortcuts and Vim mode bindings. Defines all key mappings including chord shortcuts." data-c="#7B9EB8"><rect x="772" y="277" width="45" height="66" fill="#7B9EB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="tasks/ — 12 files" data-n="tasks/" data-f="12" data-d="Background task management for agent sub-tasks. Tracks spawned agents, their status, and output collection." data-c="#6BA368"><rect x="820" y="277" width="38" height="66" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="buddy/ — 6 files" data-n="buddy/" data-f="6" data-d="AI companion pet — an easter egg with species, rarity, and personality. Species and rarity are seeded from your account ID." data-c="#9B7CB8"><rect x="772" y="444" width="44" height="27" fill="#9B7CB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="vim/ — 5 files" data-n="vim/" data-f="5" data-d="Vim mode — modal editing keybindings (Normal/Insert/Visual) for the terminal input. Full motion and command support." data-c="#9B7CB8"><rect x="772" y="474" width="44" height="23" fill="#9B7CB8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="context/ — 9 files" data-n="context/" data-f="9" data-d="Context assembly — loads CLAUDE.md files, tool schemas, memory, and env vars into the system prompt on every turn." data-c="#6BA368"><rect x="812" y="346" width="29" height="65" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="memdir/ — 8 files" data-n="memdir/" data-f="8" data-d="Persistent memory directory — session-to-session knowledge. Auto-dreams review transcripts and distill learnings between sessions." data-c="#6BA368"><rect x="843" y="346" width="25" height="65" fill="#6BA368" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <g class="an arch-node" tabindex="0" role="button" aria-label="state/ — 6 files" data-n="state/" data-f="6" data-d="Global state management stores — session state, tool permissions, model config, and runtime flags." data-c="#8A8580"><rect x="772" y="414" width="44" height="27" fill="#8A8580" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
-        <!-- animated selection ring — positioned by JS -->
-        <rect id="arch-sel-ring" x="0" y="0" width="0" height="0" fill="none" stroke="rgba(212,168,83,.95)" stroke-width="2.5" rx="5" opacity="0" filter="url(#arch-glow)" pointer-events="none"/>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="utils/ — 564 files" data-n="utils/" data-f="564" data-d="Shared utility modules — the largest directory by far. Covers API helpers, message formatting, stream parsing, file I/O, and dozens of small helpers used across the entire codebase." data-c="#8a8480"><rect x="3" y="3" width="455" height="291" fill="#8a8480" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="23" fill="#0a0a0a" font-size="13" font-weight="600" font-family="var(--font-mono)">utils/</text><text x="11" y="41" fill="rgba(10,10,10,.6)" font-size="11" font-family="var(--font-mono)">564 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="components/ — 389 files" data-n="components/" data-f="389" data-d="React (Ink) components for the terminal UI. Handles message rendering, input, permission dialogs, progress bars, and all visual elements you see in the CLI." data-c="#7ba8c8"><rect x="3" y="297" width="455" height="200" fill="#7ba8c8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="11" y="317" fill="#0a0a0a" font-size="13" font-weight="600" font-family="var(--font-mono)">components/</text><text x="11" y="335" fill="rgba(10,10,10,.6)" font-size="11" font-family="var(--font-mono)">389 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="commands/ — 189 files" data-n="commands/" data-f="189" data-d="95+ slash command handlers — from /help and /clear to /ultraplan and /advisor. Each file maps to a command the user can invoke." data-c="#e94560"><rect x="461" y="3" width="162" height="271" fill="#e94560" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="23" fill="#fff" font-size="13" font-weight="600" font-family="var(--font-mono)">commands/</text><text x="469" y="41" fill="rgba(255,255,255,.6)" font-size="11" font-family="var(--font-mono)">189 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="tools/ — 184 files" data-n="tools/" data-f="184" data-d="42 built-in tool implementations plus 11 feature-gated tools registered in tools.ts. Covers Read, Write, Bash, Grep, Glob, WebFetch, Agent, Workflow, and more." data-c="#e94560"><rect x="626" y="3" width="158" height="271" fill="#e94560" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="634" y="23" fill="#fff" font-size="13" font-weight="600" font-family="var(--font-mono)">tools/</text><text x="634" y="41" fill="rgba(255,255,255,.6)" font-size="11" font-family="var(--font-mono)">184 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="services/ — 130 files" data-n="services/" data-f="130" data-d="Core service layer — API streaming, MCP server management, context compaction, cost tracking, and analytics. The engine room." data-c="#4caf70"><rect x="787" y="3" width="110" height="271" fill="#4caf70" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="795" y="23" fill="#0a0a0a" font-size="13" font-weight="600" font-family="var(--font-mono)">services/</text><text x="795" y="41" fill="rgba(10,10,10,.6)" font-size="11" font-family="var(--font-mono)">130 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="hooks/ — 104 files" data-n="hooks/" data-f="104" data-d="React hooks for terminal UI state management. Manages conversation history, tool permissions, streaming state, and session lifecycle." data-c="#7ba8c8"><rect x="461" y="277" width="211" height="113" fill="#7ba8c8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="297" fill="#0a0a0a" font-size="13" font-weight="600" font-family="var(--font-mono)">hooks/</text><text x="469" y="315" fill="rgba(10,10,10,.6)" font-size="11" font-family="var(--font-mono)">104 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="ink/ — 96 files" data-n="ink/" data-f="96" data-d="Ink framework extensions — React rendering in the terminal via Yoga flexbox. Patches and extends Ink to work with Claude Code's streaming model." data-c="#7ba8c8"><rect x="461" y="393" width="211" height="104" fill="#7ba8c8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="469" y="413" fill="#0a0a0a" font-size="13" font-weight="600" font-family="var(--font-mono)">ink/</text><text x="469" y="431" fill="rgba(10,10,10,.6)" font-size="11" font-family="var(--font-mono)">96 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="bridge/ — 31 files" data-n="bridge/" data-f="31" data-d="Remote control infrastructure — control Claude Code from your phone or browser. Full session relay with permission approvals and message routing." data-c="#c8895e"><rect x="675" y="277" width="94" height="73" fill="#c8895e" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="297" fill="#0a0a0a" font-size="13" font-weight="600" font-family="var(--font-mono)">bridge/</text><text x="683" y="315" fill="rgba(10,10,10,.6)" font-size="11" font-family="var(--font-mono)">31 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="constants/ — 21 files" data-n="constants/" data-f="21" data-d="Configuration constants, feature flags, model defaults, and environment-controlled values that gate unreleased features." data-c="#8a8480"><rect x="675" y="353" width="94" height="48" fill="#8a8480" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="373" fill="#0a0a0a" font-size="12" font-weight="600" font-family="var(--font-mono)">constants/</text><text x="683" y="389" fill="rgba(10,10,10,.6)" font-size="10" font-family="var(--font-mono)">21 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="skills/ — 20 files" data-n="skills/" data-f="20" data-d="Skill system — loadable prompt modules for specialized tasks. Skills are injected as instructions into the current conversation on demand." data-c="#e94560"><rect x="675" y="404" width="94" height="46" fill="#e94560" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="424" fill="#fff" font-size="12" font-weight="600" font-family="var(--font-mono)">skills/</text><text x="683" y="440" fill="rgba(255,255,255,.6)" font-size="10" font-family="var(--font-mono)">20 files</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="cli/ — 19 files" data-n="cli/" data-f="19" data-d="CLI transport layer — stdin/stdout, NDJSON protocol, remote IO adapters. Entry point from the terminal into the agent loop." data-c="#c8895e"><rect x="675" y="453" width="94" height="44" fill="#c8895e" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/><text x="683" y="473" fill="#0a0a0a" font-size="12" font-weight="600" font-family="var(--font-mono)">cli/</text></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="keybindings/ — 14 files" data-n="keybindings/" data-f="14" data-d="Terminal keyboard shortcuts and Vim mode bindings. Defines all key mappings including chord shortcuts." data-c="#7ba8c8"><rect x="772" y="277" width="45" height="66" fill="#7ba8c8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="tasks/ — 12 files" data-n="tasks/" data-f="12" data-d="Background task management for agent sub-tasks. Tracks spawned agents, their status, and output collection." data-c="#4caf70"><rect x="820" y="277" width="38" height="66" fill="#4caf70" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="buddy/ — 6 files" data-n="buddy/" data-f="6" data-d="AI companion pet — an easter egg with species, rarity, and personality. Species and rarity are seeded from your account ID." data-c="#9b7cb8"><rect x="772" y="444" width="44" height="27" fill="#9b7cb8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="vim/ — 5 files" data-n="vim/" data-f="5" data-d="Vim mode — modal editing keybindings (Normal/Insert/Visual) for the terminal input. Full motion and command support." data-c="#9b7cb8"><rect x="772" y="474" width="44" height="23" fill="#9b7cb8" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="context/ — 9 files" data-n="context/" data-f="9" data-d="Context assembly — loads CLAUDE.md files, tool schemas, memory, and env vars into the system prompt on every turn." data-c="#4caf70"><rect x="812" y="346" width="29" height="65" fill="#4caf70" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="memdir/ — 8 files" data-n="memdir/" data-f="8" data-d="Persistent memory directory — session-to-session knowledge. Auto-dreams review transcripts and distill learnings between sessions." data-c="#4caf70"><rect x="843" y="346" width="25" height="65" fill="#4caf70" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <g class="an arch-node" tabindex="0" role="button" aria-label="state/ — 6 files" data-n="state/" data-f="6" data-d="Global state management stores — session state, tool permissions, model config, and runtime flags." data-c="#8a8480"><rect x="772" y="414" width="44" height="27" fill="#8a8480" rx="4" stroke="rgba(0,0,0,.3)" stroke-width="1" class="ar"/></g>
+        <rect id="arch-sel-ring" x="0" y="0" width="0" height="0" fill="none" stroke="rgba(233,69,96,.95)" stroke-width="2.5" rx="5" opacity="0" filter="url(#arch-glow)" pointer-events="none"/>
       </svg>
     </div>
-    <!-- rich info panel -->
+    <p class="arch-scroll-hint">Scroll horizontally to explore</p>
     <div class="arch-info" id="arch-info" role="status" aria-live="polite">
       <div class="arch-idle" id="arch-idle">↖ Click any block to explore a directory</div>
       <div class="arch-detail" id="arch-detail">
@@ -785,10 +1061,12 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
 
 <!-- ====== TOOLS ====== -->
 <section id="tools" class="section section-wide" aria-labelledby="tools-heading">
-  <div class="section-divider"><span class="section-num" aria-hidden="true">03</span><div class="section-line" aria-hidden="true"></div></div>
+  <div class="section-divider">
+    <span class="section-num" aria-hidden="true">03</span>
+    <div class="section-line" aria-hidden="true"></div>
+  </div>
   <h2 id="tools-heading">Tool System</h2>
   <p class="section-desc">Every tool Claude Code can call, sorted by category. Click a tool to see details.</p>
-  <!-- IMPROVEMENT 20: search/filter -->
   <div class="search-row" style="margin-top:1.5rem">
     <input type="search" class="search-input" id="tools-search" placeholder="Filter tools…" aria-label="Filter tools by name">
     <span class="search-count" id="tools-count" aria-live="polite"></span>
@@ -807,10 +1085,12 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
 
 <!-- ====== COMMANDS ====== -->
 <section id="commands" class="section section-wide" aria-labelledby="cmds-heading">
-  <div class="section-divider"><span class="section-num" aria-hidden="true">04</span><div class="section-line" aria-hidden="true"></div></div>
+  <div class="section-divider">
+    <span class="section-num" aria-hidden="true">04</span>
+    <div class="section-line" aria-hidden="true"></div>
+  </div>
   <h2 id="cmds-heading">Command Catalog</h2>
   <p class="section-desc">Every slash command extracted from the source, by category.</p>
-  <!-- IMPROVEMENT 20: search/filter for commands -->
   <div class="search-row" style="margin-top:1.5rem">
     <input type="search" class="search-input" id="cmds-search" placeholder="Filter commands…" aria-label="Filter commands by name">
     <span class="search-count" id="cmds-count" aria-live="polite"></span>
@@ -828,8 +1108,11 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
 
 <!-- ====== HIDDEN FEATURES ====== -->
 <section id="hidden-features" class="section" aria-labelledby="hidden-heading">
-  <div class="section-divider"><span class="section-num" aria-hidden="true">05</span><div class="section-line" aria-hidden="true"></div></div>
-  <h2 id="hidden-heading">Hidden Features</h2>
+  <div class="section-divider">
+    <span class="section-num" aria-hidden="true">05</span>
+    <div class="section-line" aria-hidden="true"></div>
+  </div>
+  <h2 id="hidden-heading">Hidden <em>Features</em></h2>
   <p class="section-desc">Stuff that's in the code but not shipped yet. Feature-flagged, env-gated, or just commented out.</p>
   <div class="feat-grid" id="feat-grid" aria-label="Hidden features list"></div>
   <div class="detail-panel" id="feat-panel" style="margin-top:1rem" role="dialog" aria-label="Feature details">
@@ -842,7 +1125,7 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
   <p class="hint" style="margin-top:1.25rem">Click a feature to explore</p>
 </section>
 
-</main><!-- /main -->
+</main>
 
 <footer role="contentinfo">
   <div class="footer-inner">
@@ -852,7 +1135,6 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
         <p>Unofficial. Not affiliated with Anthropic. Based on publicly available source code, so some things might be wrong or outdated. Curation assisted by AI.</p>
         <p class="footer-date">Analysis date: March 31, 2026</p>
       </div>
-      <!-- IMPROVEMENT 12: useful footer links -->
       <div class="footer-links-col">
         <div class="footer-links-group">
           <div class="footer-links-label">Source &amp; Docs</div>
@@ -889,7 +1171,6 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
   </div>
 </footer>
 
-<!-- IMPROVEMENT 19: back to top floating button -->
 <button id="back-top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">
   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 11V3M3 7l4-4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </button>
@@ -898,20 +1179,20 @@ footer{border-top:1px solid var(--color-border);padding:4rem 1.5rem 3rem;margin-
 // === DATA ===
 const STEPS=[
   {n:1,title:'User Input',file:'src/components/TextInput.tsx',url:'https://github.com/zackautocracy/claude-code/blob/main/src/components/TextInput.tsx',short:'User types a message or pipes input through <code class="ic">stdin</code>',note:'Keyboard input comes from Ink\'s <code class="ic">TextInput</code> component. In non-interactive mode, it reads from piped <code class="ic">stdin</code> instead.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> claude-code</div><div class="terminal-line"><span class="t-prompt">$</span><span class="t-text"> Find all TODO comments in src/ and create a summary<span class="cursor"></span></span></div></div>`},
-  {n:2,title:'Message Creation',file:'src/utils/messageUtils.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/messageUtils.ts',short:'Raw text is wrapped into a structured message object with role, content, and metadata',note:'Messages are typed <code class="ic">UserMessage | AssistantMessage | ToolResultMessage</code>. Attachments are embedded as multipart content blocks.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> messageUtils.ts</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#7b9eb8"> { role: <span style="color:#d4a853">"user"</span>, content: [{ type: <span style="color:#d4a853">"text"</span>, text: <span style="color:#d4a853">"..."</span> }] }</span></div></div>`},
-  {n:3,title:'History Append',file:'src/utils/conversationHistory.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/conversationHistory.ts',short:'Message is appended to the in-memory conversation history array',note:'History is maintained in memory and serialized to disk for <code class="ic">--resume</code>. Compaction runs automatically when the context window fills.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> conversation history</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> messages: [ ...prev, <span style="color:#6ba368">newMessage</span> ] → 7 messages</span></div></div>`},
-  {n:4,title:'System Prompt Assembly',file:'src/context/index.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/context/index.ts',short:'CLAUDE.md files, tools list, memory, and dynamic context are assembled into the system prompt',note:'The system prompt is rebuilt every turn. CLAUDE.md files from the current directory up to root are all included. Tool schemas are embedded inline.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> system prompt assembly</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> CLAUDE.md (3 files) + 53 tools + memory + env</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#d4a853"> ~18,000 tokens assembled</span></div></div>`},
-  {n:5,title:'API Streaming',file:'src/services/apiService.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/services/apiService.ts',short:'Request is streamed to the Anthropic API with retry logic and rate-limit handling',note:'Uses <code class="ic">messages.stream()</code> from the Anthropic SDK. Rate limit retries use exponential backoff. Requests are tracked for cost accounting.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> streaming to claude-opus-4</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> POST /v1/messages  stream: <span style="color:#6ba368">true</span></span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#d4a853"> ████████░░░░░░ streaming...</span></div></div>`},
-  {n:6,title:'Token Parsing',file:'src/utils/streamParser.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/streamParser.ts',short:'Streaming SSE events are parsed into text deltas and tool use blocks in real time',note:'The parser handles <code class="ic">content_block_start</code>, <code class="ic">content_block_delta</code>, and <code class="ic">message_delta</code> events. Text is rendered incrementally.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> token stream</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#7b9eb8"> text_delta: <span style="color:#e8e4df">"I'll search for TODO comments..."</span></span></div></div>`},
-  {n:7,title:'Tool Detection',file:'src/utils/toolParser.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/toolParser.ts',short:'Response is scanned for tool_use content blocks — if found, tool execution begins',note:'If the response contains only text, we skip to step 9. Tool calls are validated against registered schemas before execution.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> tool detection</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#d4a853"> tool_use detected: <span style="color:#6ba368">Bash</span></span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> input: { cmd: "grep -r TODO src/" }</span></div></div>`},
-  {n:8,title:'Tool Execution Loop',file:'src/tools/index.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/tools/index.ts',short:'Each tool call is dispatched to its handler, which may require user permission',note:'Permission checks consult the allow-list from <code class="ic">settings.json</code>. Results are collected and sent back as tool_result blocks. The loop repeats until no tool calls remain.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> tool execution</div><div class="terminal-line"><span class="t-prompt">✓</span><span class="t-text" style="color:#6ba368"> Bash: grep -r TODO src/ --include='*.ts'</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8580"> 23 matches found in 8 files</span></div></div>`},
-  {n:9,title:'Response Rendering',file:'src/components/ResponseRenderer.tsx',url:'https://github.com/zackautocracy/claude-code/blob/main/src/components/ResponseRenderer.tsx',short:'Final text response is rendered to the terminal via Ink (React + Yoga flexbox)',note:'Markdown is parsed and syntax-highlighted. Code blocks get language-aware highlighting. Long responses stream token-by-token as they arrive.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> response rendered</div><div class="terminal-line"><span class="t-prompt">●</span><span class="t-text" style="color:#e8e4df"> Found 23 TODO comments across 8 files:</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt"> </span><span class="t-text" style="color:#7b9eb8"> src/utils/apiService.ts:42 — TODO: retry logic</span></div></div>`},
-  {n:10,title:'Post-Sampling Hooks',file:'src/services/hooksService.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/services/hooksService.ts',short:'PostToolUse and Stop hooks fire, running user-defined shell commands',note:'Hook exit code 2 surfaces a blocking error to Claude. Hooks can modify tool output, block actions, or trigger side effects like notifications.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> hooks: PostToolUse → Stop</div><div class="terminal-line"><span class="t-prompt">✓</span><span class="t-text" style="color:#6ba368"> verify-docs-updated.cjs (exit 0)</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">✓</span><span class="t-text" style="color:#6ba368"> cli-task-completion.cjs (exit 0)</span></div></div>`},
+  {n:2,title:'Message Creation',file:'src/utils/messageUtils.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/messageUtils.ts',short:'Raw text is wrapped into a structured message object with role, content, and metadata',note:'Messages are typed <code class="ic">UserMessage | AssistantMessage | ToolResultMessage</code>. Attachments are embedded as multipart content blocks.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> messageUtils.ts</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#7ba8c8"> { role: <span style="color:#e94560">"user"</span>, content: [{ type: <span style="color:#e94560">"text"</span>, text: <span style="color:#e94560">"..."</span> }] }</span></div></div>`},
+  {n:3,title:'History Append',file:'src/utils/conversationHistory.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/conversationHistory.ts',short:'Message is appended to the in-memory conversation history array',note:'History is maintained in memory and serialized to disk for <code class="ic">--resume</code>. Compaction runs automatically when the context window fills.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> conversation history</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8480"> messages: [ ...prev, <span style="color:#4caf70">newMessage</span> ] → 7 messages</span></div></div>`},
+  {n:4,title:'System Prompt Assembly',file:'src/context/index.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/context/index.ts',short:'CLAUDE.md files, tools list, memory, and dynamic context are assembled into the system prompt',note:'The system prompt is rebuilt every turn. CLAUDE.md files from the current directory up to root are all included. Tool schemas are embedded inline.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> system prompt assembly</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8480"> CLAUDE.md (3 files) + 53 tools + memory + env</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#e94560"> ~18,000 tokens assembled</span></div></div>`},
+  {n:5,title:'API Streaming',file:'src/services/apiService.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/services/apiService.ts',short:'Request is streamed to the Anthropic API with retry logic and rate-limit handling',note:'Uses <code class="ic">messages.stream()</code> from the Anthropic SDK. Rate limit retries use exponential backoff. Requests are tracked for cost accounting.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> streaming to claude-opus-4</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8480"> POST /v1/messages  stream: <span style="color:#4caf70">true</span></span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#e94560"> ████████░░░░░░ streaming...</span></div></div>`},
+  {n:6,title:'Token Parsing',file:'src/utils/streamParser.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/streamParser.ts',short:'Streaming SSE events are parsed into text deltas and tool use blocks in real time',note:'The parser handles <code class="ic">content_block_start</code>, <code class="ic">content_block_delta</code>, and <code class="ic">message_delta</code> events. Text is rendered incrementally.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> token stream</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#7ba8c8"> text_delta: <span style="color:#f0ece8">"I'll search for TODO comments..."</span></span></div></div>`},
+  {n:7,title:'Tool Detection',file:'src/utils/toolParser.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/utils/toolParser.ts',short:'Response is scanned for tool_use content blocks — if found, tool execution begins',note:'If the response contains only text, we skip to step 9. Tool calls are validated against registered schemas before execution.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> tool detection</div><div class="terminal-line"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#e94560"> tool_use detected: <span style="color:#4caf70">Bash</span></span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8480"> input: { cmd: "grep -r TODO src/" }</span></div></div>`},
+  {n:8,title:'Tool Execution Loop',file:'src/tools/index.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/tools/index.ts',short:'Each tool call is dispatched to its handler, which may require user permission',note:'Permission checks consult the allow-list from <code class="ic">settings.json</code>. Results are collected and sent back as tool_result blocks. The loop repeats until no tool calls remain.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> tool execution</div><div class="terminal-line"><span class="t-prompt">✓</span><span class="t-text" style="color:#4caf70"> Bash: grep -r TODO src/ --include='*.ts'</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">&gt;</span><span class="t-text" style="color:#8a8480"> 23 matches found in 8 files</span></div></div>`},
+  {n:9,title:'Response Rendering',file:'src/components/ResponseRenderer.tsx',url:'https://github.com/zackautocracy/claude-code/blob/main/src/components/ResponseRenderer.tsx',short:'Final text response is rendered to the terminal via Ink (React + Yoga flexbox)',note:'Markdown is parsed and syntax-highlighted. Code blocks get language-aware highlighting. Long responses stream token-by-token as they arrive.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> response rendered</div><div class="terminal-line"><span class="t-prompt">●</span><span class="t-text" style="color:#f0ece8"> Found 23 TODO comments across 8 files:</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt"> </span><span class="t-text" style="color:#7ba8c8"> src/utils/apiService.ts:42 — TODO: retry logic</span></div></div>`},
+  {n:10,title:'Post-Sampling Hooks',file:'src/services/hooksService.ts',url:'https://github.com/zackautocracy/claude-code/blob/main/src/services/hooksService.ts',short:'PostToolUse and Stop hooks fire, running user-defined shell commands',note:'Hook exit code 2 surfaces a blocking error to Claude. Hooks can modify tool output, block actions, or trigger side effects like notifications.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> hooks: PostToolUse → Stop</div><div class="terminal-line"><span class="t-prompt">✓</span><span class="t-text" style="color:#4caf70"> verify-docs-updated.cjs (exit 0)</span></div><div class="terminal-line" style="margin-top:4px"><span class="t-prompt">✓</span><span class="t-text" style="color:#4caf70"> cli-task-completion.cjs (exit 0)</span></div></div>`},
   {n:11,title:'Await Next Input',file:'src/components/TextInput.tsx',url:'https://github.com/zackautocracy/claude-code/blob/main/src/components/TextInput.tsx',short:'Cursor returns to the input prompt. Loop waits for the next user message',note:'The loop is now idle. Idle monitors can fire background tasks. Typing a new message restarts from step 1.',viz:`<div class="terminal-block"><div class="terminal-header"><span class="dot-green"></span> awaiting input</div><div class="terminal-line"><span class="t-prompt">$</span><span class="t-text"> <span class="cursor"></span></span></div></div>`}
 ];
 
 const TOOLS=[
-  {cat:'File System',color:'#D4A853',items:[
+  {cat:'File System',color:'#e94560',items:[
     {n:'Read',d:'Read the contents of a file from the local filesystem, with optional offset/limit for large files.'},
     {n:'Write',d:'Write content to a file on the local filesystem. Creates directories as needed.'},
     {n:'Edit',d:'Perform exact string replacements in files. Preferred for modifying existing files.'},
@@ -921,16 +1202,16 @@ const TOOLS=[
     {n:'NotebookRead',d:'Read and display Jupyter notebooks (.ipynb), combining code, text, and visualizations.'},
     {n:'NotebookEdit',d:'Edit Jupyter notebook cells — modify code, markdown, or raw cells.'}
   ]},
-  {cat:'Shell & Code',color:'#6BA368',items:[
+  {cat:'Shell & Code',color:'#4caf70',items:[
     {n:'Bash',d:'Execute shell commands with optional timeout and background execution support.'},
     {n:'Grep',d:'Search file contents using ripgrep — supports regex, file type filters, and context lines.'},
     {n:'Task',d:'Launch a sub-agent with its own context window to handle complex multi-step tasks.'}
   ]},
-  {cat:'Web & Network',color:'#7B9EB8',items:[
+  {cat:'Web & Network',color:'#7ba8c8',items:[
     {n:'WebFetch',d:'Fetch content from a URL and convert HTML to readable markdown.'},
     {n:'WebSearch',d:'Search the web using Brave Search API and return structured results.'}
   ]},
-  {cat:'Agent & Memory',color:'#9B7CB8',items:[
+  {cat:'Agent & Memory',color:'#9b7cb8',items:[
     {n:'Agent',d:'Spawn a specialized sub-agent with a specific role, tools, and model selection.'},
     {n:'SendMessage',d:'Send a message to a running sub-agent to continue it with new context.'},
     {n:'TaskCreate',d:'Create a task tracking entry for multi-step work within the current session.'},
@@ -940,20 +1221,20 @@ const TOOLS=[
     {n:'TaskOutput',d:'Retrieve the output or result of a completed task.'},
     {n:'TaskStop',d:'Stop a running task or background agent.'}
   ]},
-  {cat:'Workflow & Orchestration',color:'#C17B5E',items:[
+  {cat:'Workflow & Orchestration',color:'#c8895e',items:[
     {n:'Workflow',d:'Execute a deterministic multi-agent orchestration script with fan-out, pipeline, and parallel primitives.'},
     {n:'EnterPlanMode',d:'Switch into plan mode to design implementation approaches before coding.'},
     {n:'ExitPlanMode',d:'Exit plan mode and present the finalized plan for user approval.'},
     {n:'AskUserQuestion',d:'Ask the user one or more structured multiple-choice questions.'},
     {n:'ScheduleWakeup',d:'Schedule a delayed re-invocation in loop dynamic mode with a custom prompt.'}
   ]},
-  {cat:'MCP & Extensions',color:'#8A8580',items:[
+  {cat:'MCP & Extensions',color:'#8a8480',items:[
     {n:'ToolSearch',d:'Fetch full schema definitions for deferred tools so they can be called.'},
     {n:'Skill',d:'Execute a named skill (slash command) within the main conversation context.'},
     {n:'Monitor',d:'Stream events from a background process — each stdout line triggers a notification.'},
     {n:'LSP',d:'Query the Language Server Protocol for code intelligence — go-to-definition, diagnostics, hover.'}
   ]},
-  {cat:'Feature-Gated 🔒',color:'#C17B5E',items:[
+  {cat:'Feature-Gated 🔒',color:'#c8895e',items:[
     {n:'ComputerUse',d:'Control the desktop — click, type, screenshot, and interact with GUI applications.',locked:true},
     {n:'BashSandbox',d:'Execute commands in a sandboxed container with configurable network and filesystem isolation.',locked:true},
     {n:'KairosMemory',d:'Persistent cross-session memory via the Kairos feature. Consolidates and retrieves session knowledge.',locked:true},
@@ -962,7 +1243,7 @@ const TOOLS=[
 ];
 
 const CMDS=[
-  {cat:'Session & Display',color:'#7B9EB8',items:[
+  {cat:'Session & Display',color:'#7ba8c8',items:[
     {n:'/help',d:'Show available commands and usage information'},
     {n:'/clear',d:'Clear the conversation history and start fresh'},
     {n:'/compact',d:'Compact the conversation to free up context window space'},
@@ -974,14 +1255,14 @@ const CMDS=[
     {n:'/rename',d:'Rename the current conversation'},
     {n:'/exit',d:'Exit Claude Code and end the session'}
   ]},
-  {cat:'Model & Mode',color:'#D4A853',items:[
+  {cat:'Model & Mode',color:'#e94560',items:[
     {n:'/model',d:'Switch the active AI model for this session'},
     {n:'/fast',d:'Toggle fast mode — uses Opus with faster output settings'},
     {n:'/plan',d:'Enter planning mode to design an approach before coding'},
     {n:'/think',d:'Enable extended thinking for complex reasoning tasks'},
     {n:'/budget',d:'Set a token budget target for this session (+100k, +500k, etc.)'}
   ]},
-  {cat:'Tools & Permissions',color:'#6BA368',items:[
+  {cat:'Tools & Permissions',color:'#4caf70',items:[
     {n:'/allow',d:'Approve a tool or action for the rest of the session'},
     {n:'/deny',d:'Block a tool or action pattern from running'},
     {n:'/permissions',d:'View and manage all current permission settings'},
@@ -989,7 +1270,7 @@ const CMDS=[
     {n:'/hooks',d:'View all registered hooks and their trigger conditions'},
     {n:'/sandbox',d:'Configure command sandboxing settings'}
   ]},
-  {cat:'Project & Git',color:'#C17B5E',items:[
+  {cat:'Project & Git',color:'#c8895e',items:[
     {n:'/init',d:'Initialize Claude Code in a new project — creates CLAUDE.md'},
     {n:'/doctor',d:'Diagnose project setup issues — checks git, CLAUDE.md, MCP servers'},
     {n:'/commit',d:'Create a git commit with an AI-generated message'},
@@ -998,7 +1279,7 @@ const CMDS=[
     {n:'/worktree',d:'Manage git worktrees for parallel isolated development'},
     {n:'/resume',d:'Resume a previous conversation from disk'}
   ]},
-  {cat:'Agents & Workflows',color:'#9B7CB8',items:[
+  {cat:'Agents & Workflows',color:'#9b7cb8',items:[
     {n:'/agents',d:'List all available agent types in the registry'},
     {n:'/workflows',d:'View running workflow tasks and their live progress'},
     {n:'/loop',d:'Run a prompt or slash command on a recurring interval'},
@@ -1022,17 +1303,17 @@ const CMDS=[
 ];
 
 const FEATS=[
-  {n:'Buddy',d:'A virtual pet that lives in your terminal. Species and rarity are derived from your account ID. Can be fed, named, and evolves over time.',c:'#D4A853'},
-  {n:'Kairos',d:'Persistent mode with memory consolidation between sessions and autonomous background actions. Reviews session transcripts and pre-seeds next session context.',c:'#D4A853'},
-  {n:'UltraPlan',d:'Long planning sessions on Opus-class models, up to 30-minute execution windows with hierarchical plan decomposition and STOP gates.',c:'#9B7CB8'},
-  {n:'Coordinator Mode',d:'A lead agent breaks tasks apart, spawns parallel workers in isolated git worktrees, and collects results. Built-in multi-agent orchestration primitive.',c:'#C17B5E'},
-  {n:'Bridge',d:'Control Claude Code from your phone or a browser. Full remote session with permission approvals — companion mobile app can approve, send messages, and view conversations.',c:'#7B9EB8'},
-  {n:'Daemon Mode',d:'Run sessions in the background with --bg. Uses tmux under the hood. Session continues running even when the terminal closes.',c:'#6BA368'},
-  {n:'UDS Inbox',d:'Sessions talk to each other over Unix domain sockets. Each session registers a socket — other sessions or scripts can send messages to a running session\'s inbox.',c:'#8A8580'},
-  {n:'Auto-Dream',d:'Between sessions, the AI reviews what happened and organizes what it learned. Reads recent session transcripts, extracts patterns, writes structured summaries to memdir/.',c:'#9B7CB8'}
+  {n:'Buddy',d:'A virtual pet that lives in your terminal. Species and rarity are derived from your account ID. Can be fed, named, and evolves over time.',c:'#e94560'},
+  {n:'Kairos',d:'Persistent mode with memory consolidation between sessions and autonomous background actions. Reviews session transcripts and pre-seeds next session context.',c:'#e94560'},
+  {n:'UltraPlan',d:'Long planning sessions on Opus-class models, up to 30-minute execution windows with hierarchical plan decomposition and STOP gates.',c:'#9b7cb8'},
+  {n:'Coordinator Mode',d:'A lead agent breaks tasks apart, spawns parallel workers in isolated git worktrees, and collects results. Built-in multi-agent orchestration primitive.',c:'#c8895e'},
+  {n:'Bridge',d:'Control Claude Code from your phone or a browser. Full remote session with permission approvals — companion mobile app can approve, send messages, and view conversations.',c:'#7ba8c8'},
+  {n:'Daemon Mode',d:'Run sessions in the background with --bg. Uses tmux under the hood. Session continues running even when the terminal closes.',c:'#4caf70'},
+  {n:'UDS Inbox',d:'Sessions talk to each other over Unix domain sockets. Each session registers a socket — other sessions or scripts can send messages to a running session\'s inbox.',c:'#8a8480'},
+  {n:'Auto-Dream',d:'Between sessions, the AI reviews what happened and organizes what it learned. Reads recent session transcripts, extracts patterns, writes structured summaries to memdir/.',c:'#9b7cb8'}
 ];
 
-// === IMPROVEMENT 17: NAV scroll-spy ===
+// === NAV scroll-spy ===
 const nav=document.getElementById('site-nav');
 window.addEventListener('scroll',()=>{
   nav.classList.toggle('scrolled',scrollY>50);
@@ -1040,15 +1321,14 @@ window.addEventListener('scroll',()=>{
   let a='';
   secs.forEach(id=>{const el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<140)a=id;});
   document.querySelectorAll('.nav-links a[data-section]').forEach(l=>l.classList.toggle('active',l.dataset.section===a));
-  // IMPROVEMENT 19: back to top
   document.getElementById('back-top').classList.toggle('visible',scrollY>600);
 },{passive:true});
 
-// === IMPROVEMENT 1+5: card-fade IntersectionObserver (sections visible by default) ===
+// === card-fade IntersectionObserver ===
 const fo=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');fo.unobserve(e.target);}}),{rootMargin:'-40px'});
 document.querySelectorAll('.card-fade').forEach(el=>fo.observe(el));
 
-// === IMPROVEMENT 16: count-up animation for hero stats ===
+// === count-up animation for hero stats ===
 function animateCount(el){
   const target=parseInt(el.dataset.count,10);
   const suffix=el.dataset.suffix||'';
@@ -1098,13 +1378,13 @@ function rs(i){
   document.querySelectorAll('.ls').forEach((g,x)=>{
     const c=g.querySelector('.lc'),t=g.querySelector('.lt'),l=g.querySelector('.ll');
     if(x===i){
-      c.setAttribute('fill','rgba(212,168,83,.2)');c.setAttribute('stroke','#D4A853');
-      c.setAttribute('filter','drop-shadow(0 0 8px rgba(212,168,83,.4))');
-      t.setAttribute('fill','#D4A853');l.setAttribute('fill','#D4A853');
+      c.setAttribute('fill','rgba(233,69,96,.18)');c.setAttribute('stroke','#e94560');
+      c.setAttribute('filter','drop-shadow(0 0 8px rgba(233,69,96,.4))');
+      t.setAttribute('fill','#e94560');l.setAttribute('fill','#e94560');
       g.setAttribute('aria-pressed','true');
     } else {
-      c.setAttribute('fill','rgba(26,26,26,1)');c.setAttribute('stroke','#2A2520');
-      c.setAttribute('filter','none');t.setAttribute('fill','#8A8580');l.setAttribute('fill','#5A5550');
+      c.setAttribute('fill','rgba(20,20,20,1)');c.setAttribute('stroke','#222');
+      c.setAttribute('filter','none');t.setAttribute('fill','#5a5652');l.setAttribute('fill','#3a3634');
       g.setAttribute('aria-pressed','false');
     }
   });
@@ -1125,7 +1405,7 @@ document.querySelectorAll('.ls').forEach((g,i)=>{
 });
 rs(0);
 
-// IMPROVEMENT 15: keyboard shortcuts for loop (← →, Space)
+// keyboard shortcuts for loop
 document.addEventListener('keydown',e=>{
   if(document.activeElement&&(document.activeElement.tagName==='INPUT'||document.activeElement.tagName==='TEXTAREA'))return;
   if(e.key==='ArrowRight'){e.preventDefault();document.getElementById('next-btn').click();}
@@ -1148,13 +1428,10 @@ const apct=document.getElementById('apct');
 let selNode=null;
 document.querySelectorAll('.an').forEach(n=>{
   n.onclick=()=>{
-    // deselect previous
     if(selNode){selNode.querySelector('.ar').classList.remove('ar-sel');}
     selNode=n;
-    // dim all, highlight selected
     archSvg.classList.add('arch-has-sel');
     n.querySelector('.ar').classList.add('ar-sel');
-    // animate selection ring onto this block
     const r=n.querySelector('rect');
     const px=parseFloat(r.getAttribute('x')),py=parseFloat(r.getAttribute('y'));
     const pw=parseFloat(r.getAttribute('width')),ph=parseFloat(r.getAttribute('height'));
@@ -1163,7 +1440,6 @@ document.querySelectorAll('.an').forEach(n=>{
     archRing.setAttribute('width',pw+3);
     archRing.setAttribute('height',ph+3);
     archRing.setAttribute('opacity','1');
-    // update info panel
     const files=parseInt(n.dataset.f)||0;
     const pct=Math.round(files/ARCH_TOTAL*100);
     ain.textContent=n.dataset.n;
@@ -1181,7 +1457,7 @@ document.querySelectorAll('.an').forEach(n=>{
   n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();n.click();}};
 });
 
-// === IMPROVEMENT 20: tools/commands search filter ===
+// === tools/commands search filter ===
 function mkCat(data,bodyId,panelId,nameId,descId,noteId,searchId,countId){
   const body=document.getElementById(bodyId);
   const panel=document.getElementById(panelId);
@@ -1201,7 +1477,6 @@ function mkCat(data,bodyId,panelId,nameId,descId,noteId,searchId,countId){
     h.dataset.catEl='1';
     const g=document.createElement('div');g.className='tag-grid card-fade';
     g.dataset.gridEl='1';
-    // register for fade-in
     requestAnimationFrame(()=>fo.observe(g));
 
     (cat.items||[]).forEach(t=>{
@@ -1230,7 +1505,6 @@ function mkCat(data,bodyId,panelId,nameId,descId,noteId,searchId,countId){
         btn.style.display=match?'':'none';
         if(match)visible++;
       });
-      // show/hide cat headers based on remaining visible items
       document.querySelectorAll('#'+bodyId+' .cat-header').forEach(ch=>{
         const nextGrid=ch.nextElementSibling;
         if(nextGrid){
@@ -1247,7 +1521,7 @@ function mkCat(data,bodyId,panelId,nameId,descId,noteId,searchId,countId){
 mkCat(TOOLS,'tools-body','tool-panel','tp-name','tp-desc','tp-note','tools-search','tools-count');
 mkCat(CMDS,'cmds-body','cmd-panel','cp-name','cp-desc',null,'cmds-search','cmds-count');
 
-// === IMPROVEMENT 5: FEATURES with card-fade ===
+// === FEATURES ===
 const fg=document.getElementById('feat-grid');
 const fp=document.getElementById('feat-panel'),fpn=document.getElementById('fp-name'),fpd=document.getElementById('fp-desc');
 FEATS.forEach((f,idx)=>{
